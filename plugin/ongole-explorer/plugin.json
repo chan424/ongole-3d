@@ -1,0 +1,10 @@
+{
+  "id": "ongole-explorer",
+  "name": "Ongole Explorer",
+  "version": "1.0.0",
+  "entry": "dist/index.js",
+  "pluginApiVersion": "^1.0.0",
+  "description": "Connects the Ongole street-level explorer page to GeoLibre's map.",
+  "engines": ["maplibre"],
+  "activeByDefault": true
+}

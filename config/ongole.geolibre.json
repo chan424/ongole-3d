@@ -1,0 +1,170 @@
+{
+ "version": "0.2.0",
+ "name": "Ongole in 3D",
+ "mapView": {
+  "center": [
+   80.0482,
+   15.5035
+  ],
+  "zoom": 14.6,
+  "bearing": -28,
+  "pitch": 62
+ },
+ "basemapStyleUrl": "{{BASE}}data/basemap.style.json",
+ "basemapVisible": true,
+ "basemapOpacity": 1,
+ "layers": [
+  {
+   "visible": true,
+   "opacity": 1,
+   "metadata": {},
+   "capabilities": {
+    "query": true,
+    "create": false,
+    "update": false,
+    "delete": false,
+    "export": false
+   },
+   "id": "route",
+   "name": "Route to SSN / RGUKT campus",
+   "type": "geojson",
+   "source": {
+    "type": "geojson",
+    "data": "{{BASE}}data/route.json"
+   },
+   "style": {
+    "strokeColor": "#0b6b3f",
+    "strokeWidth": 5,
+    "strokeOpacity": 0.85,
+    "fillOpacity": 0
+   }
+  },
+  {
+   "visible": true,
+   "opacity": 1,
+   "metadata": {},
+   "capabilities": {
+    "query": true,
+    "create": false,
+    "update": false,
+    "delete": false,
+    "export": false
+   },
+   "id": "buildings",
+   "name": "Buildings",
+   "type": "geojson",
+   "source": {
+    "type": "geojson",
+    "data": "{{BASE}}data/buildings.json"
+   },
+   "style": {
+    "minZoom": 13,
+    "maxZoom": 24,
+    "fillColor": "#e8e4e0",
+    "strokeColor": "#b7b0a4",
+    "strokeWidth": 0,
+    "fillOpacity": 1,
+    "extrusionEnabled": true,
+    "extrusionColor": "#e8e4e0",
+    "extrusionOpacity": 1,
+    "extrusionHeightProperty": "h",
+    "extrusionHeightScale": 1,
+    "extrusionBase": 0,
+    "extrusionAdvancedStyleEnabled": true,
+    "extrusionColorExpression": "[\"case\", [\"==\", [\"get\", \"t\"], \"education\"], \"#e2b79a\", [\"match\", [\"get\", \"t\"], [\"industrial\", \"warehouse\"], true, false], \"#cfd3d6\", [\"match\", [\"%\", [\"get\", \"a\"], 9], 0, \"#efe9dc\", 1, \"#e8e4e0\", 2, \"#f2e3b8\", 3, \"#e9d5c3\", 4, \"#dfe6e2\", 5, \"#f0dcd6\", 6, \"#d7e2ea\", 7, \"#ece6cf\", \"#e3ded6\"]]",
+    "extrusionHeightExpression": "[\"get\", \"h\"]"
+   }
+  },
+  {
+   "visible": true,
+   "opacity": 1,
+   "metadata": {},
+   "capabilities": {
+    "query": true,
+    "create": false,
+    "update": false,
+    "delete": false,
+    "export": false
+   },
+   "id": "landmarks",
+   "name": "Landmarks",
+   "type": "geojson",
+   "source": {
+    "type": "geojson",
+    "data": "{{BASE}}data/landmarks.json"
+   },
+   "style": {
+    "fillColor": "#0b6b3f",
+    "strokeColor": "#ffffff",
+    "strokeWidth": 2,
+    "circleRadius": 7,
+    "fillOpacity": 1
+   }
+  }
+ ],
+ "styles": {
+  "route": {
+   "strokeColor": "#0b6b3f",
+   "strokeWidth": 5,
+   "strokeOpacity": 0.85,
+   "fillOpacity": 0
+  },
+  "buildings": {
+   "minZoom": 13,
+   "maxZoom": 24,
+   "fillColor": "#e8e4e0",
+   "strokeColor": "#b7b0a4",
+   "strokeWidth": 0,
+   "fillOpacity": 1,
+   "extrusionEnabled": true,
+   "extrusionColor": "#e8e4e0",
+   "extrusionOpacity": 1,
+   "extrusionHeightProperty": "h",
+   "extrusionHeightScale": 1,
+   "extrusionBase": 0,
+   "extrusionAdvancedStyleEnabled": true,
+   "extrusionColorExpression": "[\"case\", [\"==\", [\"get\", \"t\"], \"education\"], \"#e2b79a\", [\"match\", [\"get\", \"t\"], [\"industrial\", \"warehouse\"], true, false], \"#cfd3d6\", [\"match\", [\"%\", [\"get\", \"a\"], 9], 0, \"#efe9dc\", 1, \"#e8e4e0\", 2, \"#f2e3b8\", 3, \"#e9d5c3\", 4, \"#dfe6e2\", 5, \"#f0dcd6\", 6, \"#d7e2ea\", 7, \"#ece6cf\", \"#e3ded6\"]]",
+   "extrusionHeightExpression": "[\"get\", \"h\"]"
+  },
+  "landmarks": {
+   "fillColor": "#0b6b3f",
+   "strokeColor": "#ffffff",
+   "strokeWidth": 2,
+   "circleRadius": 7,
+   "fillOpacity": 1
+  }
+ },
+ "preferences": {
+  "map": {
+   "minZoom": 11,
+   "maxZoom": 24,
+   "maxPitch": 85,
+   "terrainEnabled": true,
+   "terrainExaggeration": 1,
+   "projection": "mercator",
+   "restrictBounds": false,
+   "scaleUnit": "metric"
+  }
+ },
+ "interaction": {
+  "identify": null,
+  "controls": {
+   "navigation": false,
+   "fullscreen": false,
+   "compass": false,
+   "geolocate": false,
+   "globe": false,
+   "scale": false,
+   "attribution": false,
+   "logo": false,
+   "search": false,
+   "measure": false,
+   "minimap": false,
+   "bookmark": false,
+   "print": false
+  }
+ },
+ "metadata": {
+  "description": "Street-level 3D map of Ongole, Andhra Pradesh, out to the SSN / RGUKT campus."
+ }
+}

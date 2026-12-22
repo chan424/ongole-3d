@@ -1,0 +1,243 @@
+{
+ "type": "FeatureCollection",
+ "features": [
+  {
+   "type": "Feature",
+   "properties": {
+    "id": "campus",
+    "name": "SSN / RGUKT Ongole campus",
+    "te": "ఆర్‌జీయూకేటీ ఒంగోలు",
+    "group": "Education",
+    "note": "SSN Engineering College grounds on the Nandyal road, west of town. The route in green ends here."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     79.969,
+     15.5377
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": "station",
+    "name": "Ongole Railway Station",
+    "te": "ఒంగోలు రైల్వే స్టేషన్",
+    "group": "Transport",
+    "note": "On the Howrah–Chennai main line. The ride to campus starts here."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     80.0571,
+     15.4978
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": "bus",
+    "name": "APSRTC Bus Station",
+    "te": "ఆర్టీసీ బస్ స్టేషన్",
+    "group": "Transport",
+    "note": "The town's main bus station, in the hospital and cinema quarter."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     80.0418,
+     15.5112
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": "collector",
+    "name": "Collector's Office",
+    "te": "కలెక్టర్ కార్యాలయం",
+    "group": "Civic",
+    "note": "District headquarters of Prakasam."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     80.0497,
+     15.4988
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": "church",
+    "name": "Jewett Memorial Baptist Church",
+    "te": "జ్యూయెట్ మెమోరియల్ చర్చి",
+    "group": "Worship",
+    "note": "A Baptist church on the main road through the old town."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     80.0498,
+     15.5001
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": "temple",
+    "name": "Sri Venkateswara Temple",
+    "te": "శ్రీ వేంకటేశ్వర ఆలయం",
+    "group": "Worship",
+    "note": "Temple in the centre of town."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     80.0454,
+     15.501
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": "park",
+    "name": "Gandhi Park",
+    "te": "గాంధీ పార్క్",
+    "group": "Leisure",
+    "note": "Public park beside the Rangarayudu tank."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     80.0395,
+     15.5072
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": "tank",
+    "name": "Rangarayudu Cheruvu",
+    "te": "రంగారాయుడు చెరువు",
+    "group": "Leisure",
+    "note": "The old town tank."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     80.038,
+     15.5088
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": "stadium",
+    "name": "Ongole Cricket Stadium",
+    "te": "ఒంగోలు క్రికెట్ స్టేడియం",
+    "group": "Leisure",
+    "note": "Cricket ground south-west of the centre."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     80.0404,
+     15.4977
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": "hospital",
+    "name": "Government General Hospital",
+    "te": "ప్రభుత్వ సర్వజన ఆసుపత్రి",
+    "group": "Health",
+    "note": "Government hospital beside the medical college."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     80.0471,
+     15.4878
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": "aku",
+    "name": "Andhra Kesari University",
+    "te": "ఆంధ్ర కేసరి విశ్వవిద్యాలయం",
+    "group": "Education",
+    "note": "University campus on the south side of town."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     80.0436,
+     15.4852
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": "qis",
+    "name": "QIS College of Engineering",
+    "te": "క్యూఐఎస్ ఇంజనీరింగ్ కళాశాల",
+    "group": "Education",
+    "note": "Engineering college to the south-west."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     80.0212,
+     15.4792
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": "mall",
+    "name": "Ravi Priya Mall",
+    "te": "రవిప్రియ మాల్",
+    "group": "Shops",
+    "note": "Shopping mall and multiplex north of the centre."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     80.0483,
+     15.52
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": "pernamitta",
+    "name": "Pernamitta",
+    "te": "పేర్నమిట్ట",
+    "group": "Area",
+    "note": "Village on the road between Ongole and the campus."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     80.0051,
+     15.5336
+    ]
+   }
+  }
+ ]
+}

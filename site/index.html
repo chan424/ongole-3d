@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self'; frame-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ongole in 3D</title>
+<meta name="description" content="Walk, fly and ride through a 3D map of Ongole, Andhra Pradesh, all the way to the SSN / RGUKT campus.">
+<meta name="theme-color" content="#0b6b3f">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/app.css">
+<script type="module" src="assets/app.js"></script>
+</head>
+<body data-mode="map">
+<iframe id="map" title="3D map of Ongole" allow="fullscreen"></iframe>
+<div id="look" aria-hidden="true"></div>
+<div id="signs"></div>
+<div id="fade"></div>
+
+<header class="board" id="board">
+  <h1><span lang="te">ఒంగోలు</span> <span>Ongole</span></h1>
+  <div class="search">
+    <label class="sr" for="q">Search places in Ongole</label>
+    <input id="q" type="search" placeholder="Search hospitals, colleges, areas" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="results" aria-autocomplete="list">
+    <ul id="results" role="listbox" aria-label="Search results" hidden></ul>
+  </div>
+</header>
+
+<div class="nameplate" id="nameplate" hidden><strong id="street"></strong><span id="area"></span></div>
+
+<div class="view" id="view">
+  <button data-act="evening" aria-pressed="false">Evening</button>
+  <button data-act="satellite" aria-pressed="true">Satellite</button>
+  <button data-act="hills" aria-pressed="true">Hills</button>
+  <button data-act="signs" aria-pressed="true">Signs</button>
+  <button data-act="share">Copy link</button>
+</div>
+
+<div class="compass" id="compass">
+  <button data-act="in" aria-label="Zoom in">+</button>
+  <button data-act="out" aria-label="Zoom out">−</button>
+  <button data-act="north" aria-label="Face north"><svg viewBox="0 0 24 24" aria-hidden="true"><path id="needle" d="M12 3l4 9H8z" fill="#c8322b"/><path d="M12 21l4-9H8z" fill="#8d9692"/></svg></button>
+</div>
+
+<button class="stone" id="stone" title="Go to the SSN / RGUKT campus">
+  <span class="cap">RGUKT</span><span class="km"><b id="km">–</b> km</span>
+</button>
+<canvas id="mini" width="320" height="320" aria-hidden="true"></canvas>
+
+<section class="card" id="card" hidden aria-live="polite">
+  <button class="x" data-act="close" aria-label="Close">×</button>
+  <p class="te" lang="te" id="c-te"></p>
+  <h2 id="c-name"></h2>
+  <p id="c-note"></p>
+  <div class="row"><button class="go" data-act="walk-here">Walk here</button><button data-act="fly-here">Fly here</button></div>
+</section>
+
+<div class="ridebar" id="ridebar" hidden>
+  <button data-act="pause">Pause</button>
+  <input id="seek" type="range" min="0" max="1000" value="0" aria-label="Position along the route">
+  <button data-act="speed">2×</button>
+</div>
+<p class="help" id="help" hidden></p>
+<div class="pad" id="pad" hidden aria-hidden="true"><i></i></div>
+<div class="lift" id="lift" hidden><button data-lift="1" aria-label="Rise">▲</button><button data-lift="-1" aria-label="Descend">▼</button></div>
+
+<nav class="modes" aria-label="Ways to explore">
+  <button data-mode="map" aria-pressed="true">Map</button>
+  <button data-mode="walk" aria-pressed="false">Walk</button>
+  <button data-mode="fly" aria-pressed="false">Fly</button>
+  <button data-mode="ride" aria-pressed="false">Ride to RGUKT</button>
+  <button data-mode="tour" aria-pressed="false">Tour</button>
+</nav>
+<footer class="credit"><span>© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>, Overture, Google, Esri</span><span><a href="about.html">Data and credits</a> · <a id="open" target="_blank" rel="noopener">Open in GeoLibre</a></span></footer>
+
+<div class="load" id="load" role="status"><div><p lang="te">ఒంగోలు</p><strong id="loadmsg">Building the town: 57,000 buildings</strong><i></i><button id="retry" hidden>Try again</button></div></div>
+<noscript><p class="nojs">This map needs JavaScript.</p></noscript>
+</body>
+</html>
