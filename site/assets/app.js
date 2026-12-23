@@ -1,6 +1,7 @@
 import { World, BOUNDS, metres, heading } from "./world.js";
 import { Mover } from "./mover.js";
-import { facadeLayer } from "./facades.js";
+import { townLayer } from "./town.js";
+import { theme } from "./theme.js";
 
 const $ = (id) => document.getElementById(id);
 const CAMPUS = [79.969, 15.5377];
@@ -15,7 +16,7 @@ const json = async (p) => {
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const world = new World();
-let map, app, mover, facades, landmarks = [], places = [], mode = "map", card = null, night = false, tourRun = 0;
+let map, app, mover, town, landmarks = [], places = [], mode = "map", card = null, night = false, tourRun = 0;
 
 // ------------------------------------------------------------------ loading
 function fail(message) {
@@ -49,10 +50,10 @@ if (!document.createElement("canvas").getContext("webgl2")) {
 }
 
 async function boot() {
-  const [e, marks, list, route, roads, buildings] = await Promise.all([engine, json("data/landmarks.json"), json("data/places.json"), json("data/route.json"), json("data/roads.json"), json("data/buildings.json")]);
+  const [e, marks, list, route, roads, buildings, trees] = await Promise.all([engine, json("data/landmarks.json"), json("data/places.json"), json("data/route.json"), json("data/roads.json"), json("data/buildings.json"), fetch(url("data/trees.bin")).then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null)]);
   performance.mark("ready:data");
   ({ map, app } = e);
-  window.ongole3d = { map, world, get mover() { return mover; }, get facades() { return facades; } }; // handy in the console
+  window.ongole3d = { map, world, get mover() { return mover; }, get town() { return town; } }; // handy in the console
   landmarks = marks.features.map((f) => ({ ...f.properties, at: f.geometry.coordinates }));
   places = list;
   world.areas = list.filter((p) => p[1] === "Area");
@@ -70,12 +71,14 @@ async function boot() {
   mover = new Mover(map, world);
   mover.setRoute(route.features[0].geometry.coordinates);
   mover.onmove = moved;
-  facades = facadeLayer(world);
+  town = townLayer(world, trees);
+  await terrain(hills);
   // GeoLibre rebuilds layers when its project state changes, so re-check ours.
   const keep = () => {
-    if (!map.getLayer(facades.id)) map.addLayer(facades);
-    const order = map.getStyle().layers.map((l) => l.id);
-    if (order.indexOf("area-name") < order.findIndex((id) => /buildings/.test(id))) for (const id of LABELS) map.moveLayer(id);
+    if (!map.getLayer(town.id)) map.addLayer(town);
+    const order = map.getLayersOrder(); // unlike getStyle(), this lists our own layer
+    if (order.indexOf("area-name") < Math.max(order.indexOf(town.id), order.indexOf("layer-route-line"))) for (const id of LABELS) map.moveLayer(id);
+    plain();
     ground();
   };
   keep();
@@ -109,47 +112,39 @@ async function boot() {
 // ------------------------------------------------------------ light and layers
 function sky() {
   map.setSky(night
-    ? { "sky-color": "#101a33", "horizon-color": "#e08a4e", "fog-color": "#4a4152", "sky-horizon-blend": 0.75, "horizon-fog-blend": 0.6, "fog-ground-blend": 0.9 }
-    : { "sky-color": "#5f9fd0", "horizon-color": "#e6eef0", "fog-color": "#dfe6e2", "sky-horizon-blend": 0.7, "horizon-fog-blend": 0.5, "fog-ground-blend": 0.92 });
-}
-const DUSK = {
-  ground: ["background-color", "#2b3436"], town: ["fill-color", "#30383c"], industrial: ["fill-color", "#2f363c"], campus: ["fill-color", "#2c3a3a"],
-  park: ["fill-color", "#27402f"], water: ["fill-color", "#23465c"], stream: ["line-color", "#23465c"], "road-edge": ["line-color", "#1f2629"],
-  "road-minor": ["line-color", "#56585e"], "road-major": ["line-color", "#8b7552"], "road-dash": ["line-color", "#cfc9b4"], "rail-bed": ["line-color", "#3a3a3d"],
-  satellite: ["raster-brightness-max", 0.42],
-  "road-name": ["text-color", "#f1ead9"], "road-ref": ["text-color", "#f5c95a"], "area-name": ["text-color", "#f4efe2"],
-};
-const dayPaint = new Map(), MAJOR = "road-major|line-color";
-function setPaint(layer, prop, value) {
-  const k = `${layer}|${prop}`;
-  if (!dayPaint.has(k)) dayPaint.set(k, map.getPaintProperty(layer, prop));
-  map.setPaintProperty(layer, prop, night ? value : dayPaint.get(k));
+    ? { "sky-color": "#141d3a", "horizon-color": "#d98452", "fog-color": "#4a4152", "sky-horizon-blend": 0.8, "horizon-fog-blend": 0.6, "fog-ground-blend": 0.9 }
+    : { "sky-color": "#3f86cf", "horizon-color": "#dbe9f2", "fog-color": "#dbe4e8", "sky-horizon-blend": 0.85, "horizon-fog-blend": 0.5, "fog-ground-blend": 0.92 });
 }
 function light() {
-  for (const [layer, [prop, value]] of Object.entries(DUSK)) if (map.getLayer(layer)) setPaint(layer, prop, value);
-  for (const layer of LABELS) if (map.getLayer(layer)) setPaint(layer, "text-halo-color", "#1d2629");
-  for (const l of map.getStyle().layers.filter((x) => x.type === "fill-extrusion"))
-    setPaint(l.id, "fill-extrusion-color", ["match", ["%", ["get", "a"], 4], 0, "#5a5f6d", 1, "#646571", 2, "#6b6468", "#555d6b"]);
   map.setLight(night ? { anchor: "map", position: [1.4, 265, 70], color: "#ffb27a", intensity: 0.3 } : { anchor: "map", position: [1.4, 215, 38], color: "#fff6e6", intensity: 0.2 });
-  facades.night = night ? 1 : 0;
-  ground();
   sky();
-  map.triggerRepaint();
+  ground();
 }
-// Drawn streets at eye level, satellite photo from above.
 let photo = true;
 const LABELS = ["road-name", "road-ref", "area-name"];
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+/** Colours and visibility of the map under the buildings, for the current view. */
 function ground() {
-  const show = photo && mode !== "walk" && mode !== "ride" ? "visible" : "none";
-  if (map.getLayoutProperty("satellite", "visibility") !== show) map.setLayoutProperty("satellite", "visibility", show);
-  // Map colours and flat lettering look wrong underfoot: use tarmac, and let the nameplate name the road.
-  const eye = mode === "walk" || mode === "ride", names = eye ? "none" : "visible";
-  for (const id of LABELS) if (map.getLayer(id) && (map.getLayoutProperty(id, "visibility") ?? "visible") !== names) map.setLayoutProperty(id, "visibility", names);
-  if (!dayPaint.has(MAJOR)) dayPaint.set(MAJOR, map.getPaintProperty("road-major", "line-color"));
-  const tar = eye ? (night ? "#4c4e54" : "#86878a") : night ? DUSK["road-major"][1] : dayPaint.get(MAJOR);
-  if (JSON.stringify(map.getPaintProperty("road-major", "line-color")) !== JSON.stringify(tar)) map.setPaintProperty("road-major", "line-color", tar);
+  const eye = mode === "walk" || mode === "ride" || mode === "fly";
+  const real = photo || eye; // at eye level the ground is always the photo
+  Object.assign(town, { night: night ? 1 : 0, photo: real, street: eye });
+  for (const [id, want] of Object.entries(theme({ night, photo: real, eye: mode === "walk" || mode === "ride", fly: mode === "fly" }))) {
+    if (!map.getLayer(id)) continue;
+    for (const [k, v] of Object.entries(want)) {
+      if (k === "show") {
+        const s = v ? "visible" : "none";
+        if ((map.getLayoutProperty(id, "visibility") ?? "visible") !== s) map.setLayoutProperty(id, "visibility", s);
+      } else if (!same(map.getPaintProperty(id, k), v)) map.setPaintProperty(id, k, v);
+    }
+  }
+  map.triggerRepaint();
 }
-let hills = true;
+/** GeoLibre's plain volumes stand in where ours do not draw: with Hills on. */
+function plain() {
+  const s = hills && !(mode === "walk" || mode === "ride" || mode === "fly") ? "visible" : "none";
+  for (const l of map.getStyle().layers) if (l.type === "fill-extrusion" && (l.layout?.visibility ?? "visible") !== s) map.setLayoutProperty(l.id, "visibility", s);
+}
+let hills = false;
 const terrain = (on) => app.setTerrainEnabled?.(on);
 
 // --------------------------------------------------------------------- signs
@@ -270,7 +265,7 @@ function moved() {
     placeSigns();
     const street = mode === "walk" || mode === "fly" || mode === "ride";
     const at = street ? [mover.x, mover.y] : map.getCenter().toArray();
-    facades.focus = street ? at : null;
+    town.eye = street ? [mover.x, mover.y, mover.alt] : null;
     $("needle").parentNode.style.transform = `rotate(${-map.getBearing()}deg)`;
     if (street) paintMini();
     const now = performance.now();
@@ -325,8 +320,9 @@ function ui(m) {
   $("pad").hidden = !(touch && (m === "walk" || m === "fly"));
   $("lift").hidden = !(touch && m === "fly");
   document.querySelector('[data-act="hills"]').disabled = street;
-  document.querySelector('[data-act="satellite"]').disabled = m === "walk" || m === "ride";
+    plain();
   ground();
+  document.querySelector('[data-act="satellite"]').disabled = m === "walk" || m === "ride" || m === "fly";
   help(m);
   if (street) showCard(null);
 }
@@ -541,7 +537,7 @@ const toggle = (b) => {
 const ACT = {
   evening: (b) => ((night = toggle(b)), light()),
   satellite: (b) => ((photo = toggle(b)), ground()),
-  hills: (b) => terrain((hills = toggle(b))),
+  hills: (b) => (terrain((hills = toggle(b))), plain()),
   signs: (b) => (($("signs").hidden = !toggle(b)), placeSigns()),
   in: () => map.zoomIn(),
   out: () => map.zoomOut(),

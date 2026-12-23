@@ -30,7 +30,7 @@ export class World {
       const c = cellOf((x0 + x1) / 2, (y0 + y1) / 2);
       const k = key(...c);
       if (!this.walls.has(k)) this.walls.set(k, []);
-      this.walls.get(k).push({ ring, h: f.properties.h, a: f.properties.a, box: [x0, y0, x1, y1] });
+      this.walls.get(k).push({ ring, h: f.properties.h, a: f.properties.a, t: f.properties.t, box: [x0, y0, x1, y1] });
     }
   }
   addRoads(fc) {

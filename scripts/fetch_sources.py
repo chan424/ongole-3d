@@ -5,7 +5,7 @@ Usage: pip install -r scripts/requirements.txt
 Nothing here needs an account or a key. Expect a few minutes.
 Files already in RAW_DIR are kept, so run it again if a server was busy.
 """
-import json, sys, time, urllib.parse, urllib.request
+import json, math, sys, time, urllib.parse, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -114,11 +114,25 @@ def heights():
     print("heights.npz", int((grid > 1).sum()), "cells with a building")
 
 
+def canopy():
+    """Tree heights at 1 m from Meta and WRI's canopy map (one zoom-9 tile covers the town)."""
+    if (RAW / "canopy.npz").exists():
+        return
+    r = 6378137
+    mx, my = lambda lng: math.radians(lng) * r, lambda lat: r * math.asinh(math.tan(math.radians(lat)))
+    url = "https://dataforgood-fb-data.s3.amazonaws.com/forests/v1/alsgedi_global_v6_float/chm/123312003.tif"
+    with rasterio.Env(GDAL_DISABLE_READDIR_ON_OPEN="EMPTY_DIR", GDAL_HTTP_MAX_RETRY=3), rasterio.open("/vsicurl/" + url) as f:
+        c = f.read(1, window=from_bounds(mx(W), my(S), mx(E), my(N), f.transform))
+        np.savez_compressed(RAW / "canopy.npz", c=c, res=f.res[0], x0=mx(W), y1=my(N))
+    print("canopy.npz", c.shape)
+
+
 if __name__ == "__main__":
     with ThreadPoolExecutor(4) as pool:
         jobs = [
             pool.submit(osm),
             pool.submit(heights),
+            pool.submit(canopy),
             pool.submit(overture, "buildings", "building", "class, subtype, names.primary as name, ST_AsGeoJSON(geometry) g", "buildings.parquet"),
             pool.submit(overture, "places", "place", "* exclude (geometry), ST_X(geometry) x, ST_Y(geometry) y", "places.parquet"),
         ]

@@ -139,7 +139,7 @@
    "minZoom": 11,
    "maxZoom": 24,
    "maxPitch": 85,
-   "terrainEnabled": true,
+   "terrainEnabled": false,
    "terrainExaggeration": 1,
    "projection": "mercator",
    "restrictBounds": false,

@@ -622,6 +622,7 @@
    "minzoom": 14,
    "layout": {
     "symbol-placement": "line",
+    "text-pitch-alignment": "viewport",
     "text-field": [
      "get",
      "n"
