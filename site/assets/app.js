@@ -28,8 +28,12 @@ function fail(message) {
 $("retry").onclick = () => location.reload();
 const slow = setTimeout(() => ($("loadmsg").textContent = "Still loading. The first visit downloads the whole map."), 12000);
 // Browsers pause drawing in background tabs, so count only the time the page is seen.
-let seen = 0;
+// On a slow line, keep waiting as long as files still arrive.
+let seen = 0, arrived = 0;
+const files = (w) => (w?.performance.setResourceTimingBufferSize(5000), w?.performance.getEntriesByType("resource").length ?? 0);
 const dead = setInterval(() => {
+  const now = files(window) + files($("map").contentWindow);
+  if (now !== arrived) (arrived = now), (seen = 0);
   if (document.hidden || ++seen < 90) return;
   clearInterval(dead);
   fail("The map did not start. Check your connection and try again.");
@@ -111,7 +115,7 @@ async function boot() {
     w.addEventListener("blur", () => mover.keys.clear());
   }
   moved();
-  if (!map.loaded()) await Promise.race([new Promise((r) => map.once("idle", r)), sleep(4500)]);
+  if (!map.loaded()) await Promise.race([new Promise((r) => map.once("idle", r)), sleep(2500)]);
   clearTimeout(slow);
   clearInterval(dead);
   performance.mark("ready:shown");

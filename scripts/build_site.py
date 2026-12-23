@@ -116,7 +116,13 @@ for name in ("ongole.geolibre.json", "basemap.style.json"):
     out.write_text(json.dumps(doc, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     if name == "ongole.geolibre.json":  # the explorer page draws the buildings itself, so GeoLibre need not hold them too
         doc["layers"] = [layer for layer in doc["layers"] if layer.get("id") != "buildings"]
+        doc["basemapStyleUrl"] = base + "data/explore.style.json"
         (DIST / "data" / "explore.geolibre.json").write_text(json.dumps(doc, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    else:  # MapLibre waits for every tile in view before it reports ready: the page turns the photo on afterwards
+        for layer in doc["layers"]:
+            if layer.get("source") == "sat":
+                layer.setdefault("layout", {})["visibility"] = "none"
+        (DIST / "data" / "explore.style.json").write_text(json.dumps(doc, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
 
 places = json.loads((DIST / "data" / "places.json").read_text(encoding="utf-8"))
 (DIST / "data" / "areas.json").write_text(json.dumps({"type": "FeatureCollection", "features": [
