@@ -2,6 +2,7 @@ import { World, BOUNDS, metres, heading } from "./world.js";
 import { Mover } from "./mover.js";
 import { townLayer } from "./town.js";
 import { theme } from "./theme.js";
+import { sun, weather, news, ago } from "./live.js";
 
 const $ = (id) => document.getElementById(id);
 const CAMPUS = [79.969, 15.5377];
@@ -16,7 +17,7 @@ const json = async (p) => {
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const world = new World();
-let map, app, mover, town, landmarks = [], places = [], mode = "map", card = null, night = false, tourRun = 0;
+let map, app, mover, town, landmarks = [], places = [], photos = [], mode = "map", card = null, night = false, tourRun = 0;
 
 // ------------------------------------------------------------------ loading
 function fail(message) {
@@ -50,12 +51,13 @@ if (!document.createElement("canvas").getContext("webgl2")) {
 }
 
 async function boot() {
-  const [e, marks, list, route, roads, buildings, trees] = await Promise.all([engine, json("data/landmarks.json"), json("data/places.json"), json("data/route.json"), json("data/roads.json"), json("data/buildings.json"), fetch(url("data/trees.bin")).then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null)]);
+  const [e, marks, list, shots, route, roads, buildings, trees] = await Promise.all([engine, json("data/landmarks.json"), json("data/places.json"), json("data/photos.json").catch(() => []), json("data/route.json"), json("data/roads.json"), json("data/buildings.json"), fetch(url("data/trees.bin")).then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null)]);
   performance.mark("ready:data");
   ({ map, app } = e);
   window.ongole3d = { map, world, get mover() { return mover; }, get town() { return town; } }; // handy in the console
   landmarks = marks.features.map((f) => ({ ...f.properties, at: f.geometry.coordinates }));
   places = list;
+  photos = shots;
   world.areas = list.filter((p) => p[1] === "Area");
   world.addRoads(roads);
   world.addBuildings(buildings);
@@ -71,7 +73,7 @@ async function boot() {
   mover = new Mover(map, world);
   mover.setRoute(route.features[0].geometry.coordinates);
   mover.onmove = moved;
-  town = townLayer(world, trees);
+  town = townLayer(world, trees, places);
   await terrain(hills);
   // GeoLibre rebuilds layers when its project state changes, so re-check ours.
   const keep = () => {
@@ -92,6 +94,7 @@ async function boot() {
   sky();
   makeSigns();
   drawMini();
+  liveNow();
   map.on("move", moved);
   map.on("click", (ev) => mode === "map" && showCard({ name: streetAt(ev.lngLat.lng, ev.lngLat.lat) || "This spot", note: world.area(ev.lngLat.lng, ev.lngLat.lat), at: [ev.lngLat.lng, ev.lngLat.lat] }));
   for (const w of [window, $("map").contentWindow]) {
@@ -116,6 +119,7 @@ function sky() {
     : { "sky-color": "#3f86cf", "horizon-color": "#dbe9f2", "fog-color": "#dbe4e8", "sky-horizon-blend": 0.85, "horizon-fog-blend": 0.5, "fog-ground-blend": 0.92 });
 }
 function light() {
+  liveSky();
   map.setLight(night ? { anchor: "map", position: [1.4, 265, 70], color: "#ffb27a", intensity: 0.3 } : { anchor: "map", position: [1.4, 215, 38], color: "#fff6e6", intensity: 0.2 });
   sky();
   ground();
@@ -127,7 +131,7 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 function ground() {
   const eye = mode === "walk" || mode === "ride" || mode === "fly";
   const real = photo || eye; // at eye level the ground is always the photo
-  Object.assign(town, { night: night ? 1 : 0, photo: real, street: eye });
+  Object.assign(town, { photo: real, street: eye });
   for (const [id, want] of Object.entries(theme({ night, photo: real, eye: mode === "walk" || mode === "ride", fly: mode === "fly" }))) {
     if (!map.getLayer(id)) continue;
     for (const [k, v] of Object.entries(want)) {
@@ -163,16 +167,26 @@ function makeSigns() {
     $("signs").append(b);
     signs.push({ m, b, w: b.offsetWidth, h: b.offsetHeight });
   }
+  // Where a real photograph was taken.
+  for (const p of photos.filter((q) => !q.lm)) {
+    const b = document.createElement("button");
+    b.className = "shot";
+    b.title = p.t;
+    b.setAttribute("aria-label", `Photo: ${p.t}`);
+    b.onclick = () => (stopTour(), visit({ name: p.t, at: p.at, note: world.area(...p.at), shots: [p] }));
+    $("signs").append(b);
+    signs.push({ m: { at: p.at }, b, w: b.offsetWidth, h: b.offsetHeight, shot: true });
+  }
   document.fonts?.ready.then(() => signs.forEach((s) => ((s.w = s.b.offsetWidth), (s.h = s.b.offsetHeight))));
 }
 function placeSigns() {
   const W = innerWidth, H = innerHeight;
-  const used = ["board", "view", "stone", "card", "nameplate"].map((id) => $(id).getBoundingClientRect()).filter((r) => r.width).map((r) => [r.x, r.y, r.width, r.height]);
+  const used = ["board", "view", "stone", "card", "now", "nameplate"].map((id) => $(id).getBoundingClientRect()).filter((r) => r.width).map((r) => [r.x, r.y, r.width, r.height]);
   const street = mode === "walk" || mode === "fly" || mode === "ride";
   const eye = street ? [mover.x, mover.y] : map.getCenter().toArray();
   const face = street ? mover.bearing + mover.look : 0;
   const reach = mode === "walk" ? 700 : mode === "ride" ? 1200 : 4500;
-  const near = signs.map((s) => ({ s, d: metres(eye, s.m.at) })).sort((a, b) => (b.s.m.id === "campus") - (a.s.m.id === "campus") || a.d - b.d);
+  const near = signs.map((s) => ({ s, d: metres(eye, s.m.at) })).sort((a, b) => !!a.s.shot - !!b.s.shot || (b.s.m.id === "campus") - (a.s.m.id === "campus") || a.d - b.d);
   for (const { s, d } of near) {
     let ok = $("signs").hidden === false;
     if (ok && street) {
@@ -266,6 +280,7 @@ function moved() {
     const street = mode === "walk" || mode === "fly" || mode === "ride";
     const at = street ? [mover.x, mover.y] : map.getCenter().toArray();
     town.eye = street ? [mover.x, mover.y, mover.alt] : null;
+    $("n-tr").href = google.traffic(...at);
     $("needle").parentNode.style.transform = `rotate(${-map.getBearing()}deg)`;
     if (street) paintMini();
     const now = performance.now();
@@ -324,7 +339,7 @@ function ui(m) {
   ground();
   document.querySelector('[data-act="satellite"]').disabled = m === "walk" || m === "ride" || m === "fly";
   help(m);
-  if (street) showCard(null);
+  if (street) showCard(null), openNow(false);
 }
 const stopTour = () => (tourRun++, mode === "tour" && ui("map"));
 
@@ -403,9 +418,151 @@ function showCard(p) {
   card = p;
   $("card").hidden = !p;
   if (!p) return;
+  openNow(false);
+  const mine = p.shots ?? photos.filter((q) => p.id && q.lm === p.id);
+  $("c-photo").hidden = !mine.length;
+  $("c-photo").replaceChildren(...(mine.length ? picture(mine) : []));
+  $("c-sv").href = google.street(...p.at, map.getBearing());
+  $("c-tr").href = google.traffic(...p.at);
+  $("c-dir").href = google.route(...p.at);
   $("c-te").textContent = p.te ?? "";
   $("c-name").textContent = p.name;
   $("c-note").textContent = p.note ?? "";
+}
+
+/** A photo with its credit; more than one can be stepped through. */
+function picture(list) {
+  let i = 0;
+  const img = new Image(), cap = document.createElement("figcaption"), by = document.createElement("a"), lic = document.createElement("a"), step = document.createElement("button");
+  for (const a of [by, lic]) (a.target = "_blank"), (a.rel = "noopener");
+  const show = () => {
+    const p = list[i];
+    img.width = p.w;
+    img.height = p.h;
+    img.src = url(`photos/${p.f}`);
+    img.alt = p.t;
+    by.textContent = p.by;
+    by.href = p.page;
+    lic.textContent = p.lic;
+    lic.href = p.lu;
+  };
+  show();
+  cap.append("Photo: ", by, ", ", lic);
+  step.textContent = "Next photo";
+  step.onclick = () => ((i = (i + 1) % list.length), show());
+  return list.length > 1 ? [img, cap, step] : [img, cap];
+}
+const xy = (x, y) => `${(+y).toFixed(6)},${(+x).toFixed(6)}`;
+const google = {
+  street: (x, y, b = 0) => `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${xy(x, y)}&heading=${Math.round((((b + 180) % 360) + 360) % 360 - 180)}`,
+  traffic: (x, y) => `https://www.google.com/maps/@?api=1&map_action=map&center=${xy(x, y)}&zoom=15&layer=traffic`,
+  route: (x, y) => `https://www.google.com/maps/dir/?api=1&destination=${xy(x, y)}`,
+};
+
+// --------------------------------------------------------- what is on now
+let sky3 = null, live = false;
+/** Sun, night and cloud for the town: the real ones when Live sky is on. */
+function liveSky() {
+  const s = live ? sun() : null;
+  if (s) night = s[2] < 0.02;
+  // Between day and night the light slides from one to the other.
+  const dusk = s ? Math.min(1, Math.max(0, (0.13 - s[2]) / 0.16)) : +night;
+  const cloud = live && sky3?.cloud != null ? sky3.cloud / 100 : night ? 0.3 : 0.35;
+  Object.assign(town, { night: dusk, sun: s && s[2] > 0.02 ? [s[0], s[1], Math.max(s[2], 0.3)] : null, cloud, dull: live && dusk < 0.9 ? Math.max(0, (cloud - 0.6) / 0.4) * 0.75 : 0 });
+  const b = document.querySelector('[data-act="evening"]');
+  b.setAttribute("aria-pressed", String(night));
+  b.disabled = live;
+}
+function openNow(on) {
+  $("now").hidden = !on;
+  $("nowbar").setAttribute("aria-expanded", String(on));
+  if (on) $("card").hidden = true, (card = null), nearby();
+  if (map) placeSigns();
+}
+async function liveNow() {
+  chips();
+  news().then(showNews, () => showNews({ items: [] }));
+  const check = async () => {
+    try {
+      sky3 = await weather();
+      const t = sky3.temp === null ? "" : `${Math.round(sky3.temp)}°`;
+      $("nowtext").textContent = [t, sky3.sky].filter(Boolean).join(" ") || "Now in Ongole";
+      $("n-sky").textContent = [t && `${t}C`, sky3.sky, sky3.wind !== null && `wind ${Math.round(sky3.wind)} km/h`].filter(Boolean).join(", ");
+      $("n-air").textContent = sky3.air === null ? "" : `Air quality index ${Math.round(sky3.air)}, ${sky3.airWord}`;
+      $("nowmore").textContent = sky3.air === null ? "News and places" : `Air ${Math.round(sky3.air)} · News and places`;
+      if (live) light();
+    } catch {
+      if (!sky3) $("n-sky").textContent = "The weather service did not answer.";
+    }
+  };
+  check();
+  setInterval(() => !document.hidden && check(), 15 * 60e3);
+  setInterval(() => live && !document.hidden && light(), 60e3);
+}
+function showNews({ items }) {
+  const list = items.slice(0, 12);
+  $("n-news").replaceChildren(
+    ...(list.length ? list : [null]).map((s) => {
+      const li = document.createElement("li");
+      if (!s) return (li.textContent = "No recent headlines about Ongole."), li;
+      const a = document.createElement("a"), small = document.createElement("small");
+      a.href = s.url;
+      a.target = "_blank";
+      a.rel = "noopener noreferrer";
+      if (/[\u0c00-\u0c7f]/.test(s.title)) a.lang = "te";
+      a.textContent = s.title;
+      small.textContent = [s.kind !== "News" && s.kind, s.source, ago(s.at)].filter(Boolean).join(" · ");
+      li.append(a, small);
+      const spot = mentioned(s.title);
+      if (spot) {
+        const b = document.createElement("button");
+        b.textContent = "Show on map";
+        b.onclick = () => (stopTour(), visit(spot));
+        li.append(b);
+      }
+      return li;
+    }),
+  );
+}
+/** A landmark or area a headline names, other than the town itself. */
+function mentioned(title) {
+  const t = ` ${title.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, " ")} `;
+  const words = { campus: ["rgukt", "iiit ongole"], station: ["railway station"], bus: ["bus stand", "bus station"], hospital: ["ggh", "rims", "government general hospital", "medical college"], stadium: ["stadium"], collector: ["collectorate"], church: ["jewett"], aku: ["andhra kesari university"], tank: ["rangarayudu"] };
+  const m = landmarks.find((l) => words[l.id]?.some((w) => t.includes(` ${w} `)));
+  if (m) return m;
+  const a = world.areas.find(([n]) => n.length > 5 && t.includes(` ${n.toLowerCase()} `));
+  return a ? { name: a[0], at: [a[2], a[3]], note: "Area" } : null;
+}
+const NEAR = { Food: "Food", Shops: "Shops", Leisure: "Leisure", Worship: "Temples", Health: "Hospitals", Stay: "Hotels" };
+let kind = "Food";
+function chips() {
+  $("n-chips").replaceChildren(
+    ...Object.entries(NEAR).map(([k, label]) => {
+      const b = document.createElement("button");
+      b.textContent = label;
+      b.setAttribute("aria-pressed", String(k === kind));
+      b.onclick = () => {
+        kind = k;
+        for (const o of $("n-chips").children) o.setAttribute("aria-pressed", String(o === b));
+        nearby();
+      };
+      return b;
+    }),
+  );
+}
+function nearby() {
+  const street = mode === "walk" || mode === "fly" || mode === "ride", at = street ? [mover.x, mover.y] : map.getCenter().toArray();
+  const near = places.filter((p) => p[1] === kind).map(([name, group, x, y]) => ({ name, note: group, at: [x, y], d: metres(at, [x, y]) })).sort((a, b) => a.d - b.d).slice(0, 5);
+  $("n-places").replaceChildren(
+    ...near.map((p) => {
+      const li = document.createElement("li"), b = document.createElement("button"), s = document.createElement("small");
+      s.textContent = p.d < 950 ? `${Math.max(10, Math.round(p.d / 10) * 10)} m` : `${(p.d / 1000).toFixed(1)} km`;
+      b.append(p.name, s);
+      b.onclick = () => (stopTour(), visit(p));
+      li.append(b);
+      return li;
+    }),
+  );
 }
 
 // -------------------------------------------------------------------- search
@@ -539,6 +696,17 @@ const ACT = {
   satellite: (b) => ((photo = toggle(b)), ground()),
   hills: (b) => (terrain((hills = toggle(b))), plain()),
   signs: (b) => (($("signs").hidden = !toggle(b)), placeSigns()),
+  life: (b) => ((town.life = toggle(b)), map.triggerRepaint()),
+  live: (b) => {
+    live = toggle(b);
+    if (!live) night = false;
+    light();
+  },
+  now: () => openNow($("now").hidden),
+  streetview: () => {
+    const street = mode === "walk" || mode === "fly" || mode === "ride", c = map.getCenter();
+    window.open(street ? google.street(mover.x, mover.y, mover.bearing + mover.look) : google.street(c.lng, c.lat, map.getBearing()), "_blank", "noopener");
+  },
   in: () => map.zoomIn(),
   out: () => map.zoomOut(),
   north: () => map.easeTo({ bearing: 0 }),

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://server.arcgisonline.com; frame-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://server.arcgisonline.com https://api.open-meteo.com https://air-quality-api.open-meteo.com; frame-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Ongole in 3D</title>
@@ -25,6 +25,7 @@
     <input id="q" type="search" placeholder="Search hospitals, colleges, areas" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="results" aria-autocomplete="list">
     <ul id="results" role="listbox" aria-label="Search results" hidden></ul>
   </div>
+  <button class="now" data-act="now" id="nowbar" aria-expanded="false" aria-controls="now"><b id="nowtext">Now in Ongole</b><span id="nowmore">Weather, news and places</span></button>
 </header>
 
 <div class="nameplate" id="nameplate" hidden><strong id="street"></strong><span id="area"></span></div>
@@ -34,6 +35,9 @@
   <button data-act="satellite" aria-pressed="true">Satellite</button>
   <button data-act="hills" aria-pressed="false">Hills</button>
   <button data-act="signs" aria-pressed="true">Signs</button>
+  <button data-act="life" aria-pressed="true">Traffic</button>
+  <button data-act="live" aria-pressed="false" title="Match the light and clouds to Ongole right now">Live sky</button>
+  <button data-act="streetview" title="Opens Google Street View at this spot in a new tab">Street View ↗</button>
   <button data-act="share">Copy link</button>
 </div>
 
@@ -53,7 +57,23 @@
   <p class="te" lang="te" id="c-te"></p>
   <h2 id="c-name"></h2>
   <p id="c-note"></p>
+  <figure id="c-photo" hidden></figure>
   <div class="row"><button class="go" data-act="walk-here">Walk here</button><button data-act="fly-here">Fly here</button></div>
+  <p class="out" id="c-out"><a id="c-sv" target="_blank" rel="noopener">Street View</a><a id="c-tr" target="_blank" rel="noopener">Live traffic</a><a id="c-dir" target="_blank" rel="noopener">Directions</a></p>
+</section>
+
+<section class="card now-card" id="now" hidden aria-label="Now in Ongole">
+  <button class="x" data-act="now" aria-label="Close">×</button>
+  <h2>Now in Ongole</h2>
+  <p id="n-sky">Checking the weather</p>
+  <p id="n-air"></p>
+  <p class="out"><a id="n-tr" target="_blank" rel="noopener">Live traffic on Google Maps</a></p>
+  <h3>In the news</h3>
+  <ul id="n-news"></ul>
+  <h3 id="n-near">Places near the view</h3>
+  <div class="chips" id="n-chips"></div>
+  <ul id="n-places"></ul>
+  <p class="fine">Vehicles and people on the map are simulated, not live.</p>
 </section>
 
 <div class="ridebar" id="ridebar" hidden>

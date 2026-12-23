@@ -30,8 +30,13 @@ export class World {
       const c = cellOf((x0 + x1) / 2, (y0 + y1) / 2);
       const k = key(...c);
       if (!this.walls.has(k)) this.walls.set(k, []);
-      this.walls.get(k).push({ ring, h: f.properties.h, a: f.properties.a, t: f.properties.t, box: [x0, y0, x1, y1] });
+      this.walls.get(k).push({ ring, h: f.properties.h, a: f.properties.a, t: f.properties.t, n: f.properties.n, box: [x0, y0, x1, y1] });
     }
+  }
+  /** Swap the outlines matching `out` for solid shapes of our own: [{ring, h}]. */
+  replace(out, shapes) {
+    for (const [k, list] of this.walls) this.walls.set(k, list.filter((b) => !out(b)));
+    this.addBuildings({ features: shapes.map((s) => ({ geometry: { coordinates: [s.ring] }, properties: { h: s.h, a: 0, t: "model" } })) });
   }
   addRoads(fc) {
     this.roads = fc.features;

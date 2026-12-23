@@ -1,0 +1,167 @@
+[
+ {
+  "f": "station.webp",
+  "t": "Ongole Railway Station at night",
+  "lm": "station",
+  "at": [
+   80.0571,
+   15.4978
+  ],
+  "by": "Tatiraju.rishabh",
+  "lic": "CC BY-SA 3.0",
+  "lu": "https://creativecommons.org/licenses/by-sa/3.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Ongole_railway_station.jpg",
+  "w": 800,
+  "h": 480
+ },
+ {
+  "f": "station-board.webp",
+  "t": "The station name board, in Telugu, Hindi and English",
+  "lm": "station",
+  "at": [
+   80.0566,
+   15.4984
+  ],
+  "by": "Shan.H.Fernandes",
+  "lic": "CC BY-SA 3.0",
+  "lu": "https://creativecommons.org/licenses/by-sa/3.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Ongole_railway_station_1.jpg",
+  "w": 800,
+  "h": 473
+ },
+ {
+  "f": "church.webp",
+  "t": "Jewett Memorial Baptist Church at night",
+  "lm": "church",
+  "at": [
+   80.0498,
+   15.5001
+  ],
+  "by": "Shagil Muzhappilangad",
+  "lic": "CC BY-SA 4.0",
+  "lu": "https://creativecommons.org/licenses/by-sa/4.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Jewett_Memorial_Baptist_Church_in_Ongole,_India.jpeg",
+  "w": 800,
+  "h": 600
+ },
+ {
+  "f": "church-inside.webp",
+  "t": "Inside the Jewett church",
+  "lm": "church",
+  "at": [
+   80.0498,
+   15.5001
+  ],
+  "by": "Nichefinder",
+  "lic": "CC BY-SA 4.0",
+  "lu": "https://creativecommons.org/licenses/by-sa/4.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Jewett_Memorial_Baptist_Church_Int_Ongole.jpg",
+  "w": 800,
+  "h": 600
+ },
+ {
+  "f": "tank.webp",
+  "t": "Rangarayudu Cheruvu and the town around it",
+  "lm": "tank",
+  "at": [
+   80.038,
+   15.5088
+  ],
+  "by": "Andhra Sodarudu",
+  "lic": "CC0",
+  "lu": "https://creativecommons.org/publicdomain/zero/1.0/deed.en",
+  "page": "https://commons.wikimedia.org/wiki/File:Ongole_Aerial_View.jpg",
+  "w": 800,
+  "h": 535
+ },
+ {
+  "f": "abm.webp",
+  "t": "The old college building at the ABM ground",
+  "lm": null,
+  "at": [
+   80.0541,
+   15.4984
+  ],
+  "by": "Ongolebull",
+  "lic": "CC BY-SA 3.0",
+  "lu": "https://creativecommons.org/licenses/by-sa/3.0",
+  "page": "https://commons.wikimedia.org/wiki/File:ABM_Junior_College_Ground_Ongole.jpg",
+  "w": 800,
+  "h": 372
+ },
+ {
+  "f": "saibaba.webp",
+  "t": "Saibaba Temple, Santhapeta",
+  "lm": null,
+  "at": [
+   80.05318,
+   15.49333
+  ],
+  "by": "Pranayraj1985",
+  "lic": "CC BY-SA 4.0",
+  "lu": "https://creativecommons.org/licenses/by-sa/4.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Saibaba_Temple,_Santhapeta,_Ongole.jpg",
+  "w": 800,
+  "h": 600
+ },
+ {
+  "f": "flyover.webp",
+  "t": "On the flyover",
+  "lm": null,
+  "at": [
+   80.061699,
+   15.503749
+  ],
+  "by": "Ismail Haldar",
+  "lic": "CC BY-SA 4.0",
+  "lu": "https://creativecommons.org/licenses/by-sa/4.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Ongol_over_brize.jpg",
+  "w": 800,
+  "h": 600
+ },
+ {
+  "f": "rooftops.webp",
+  "t": "Rooftops of the town",
+  "lm": null,
+  "at": [
+   80.039474,
+   15.502844
+  ],
+  "by": "Gopathoti Shalem Raj.",
+  "lic": "CC BY-SA 4.0",
+  "lu": "https://creativecommons.org/licenses/by-sa/4.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Ongole_1_(cropped).jpg",
+  "w": 800,
+  "h": 776
+ },
+ {
+  "f": "hill.webp",
+  "t": "Ongole from the hill",
+  "lm": null,
+  "at": [
+   80.033756,
+   15.495606
+  ],
+  "by": "Serijarla",
+  "lic": "CC BY-SA 4.0",
+  "lu": "https://creativecommons.org/licenses/by-sa/4.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Ongole_town_view_from_Ongole_konda_(hill).jpg",
+  "w": 800,
+  "h": 450
+ },
+ {
+  "f": "old-house.webp",
+  "t": "An old house in the town",
+  "lm": null,
+  "at": [
+   80.049922,
+   15.505723
+  ],
+  "by": "శ్రీధర్ బబు",
+  "lic": "CC BY-SA 4.0",
+  "lu": "https://creativecommons.org/licenses/by-sa/4.0",
+  "page": "https://commons.wikimedia.org/wiki/File:An_old_modelled_house_in_Ongole,_Andhra_Pradesh,_India.jpg",
+  "w": 600,
+  "h": 800
+ }
+]

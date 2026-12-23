@@ -3,7 +3,7 @@
 Usage: python scripts/build_site.py https://owner.github.io/repo/ [--wheel FILE]
 Uses only the Python standard library. Output goes to dist/.
 """
-import argparse, hashlib, io, json, re, shutil, urllib.request, zipfile
+import argparse, hashlib, io, json, re, shutil, subprocess, sys, urllib.request, zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -25,6 +25,7 @@ ap = argparse.ArgumentParser()
 ap.add_argument("base", help="public URL of the site")
 ap.add_argument("--wheel", type=Path, help="already downloaded GeoLibre wheel")
 ap.add_argument("--keep-app", action="store_true", help="reuse dist/app from the last build")
+ap.add_argument("--no-news", action="store_true", help="skip the headlines")
 args = ap.parse_args()
 base = args.base.rstrip("/") + "/"
 
@@ -117,6 +118,12 @@ places = json.loads((DIST / "data" / "places.json").read_text(encoding="utf-8"))
 (DIST / "data" / "areas.json").write_text(json.dumps({"type": "FeatureCollection", "features": [
     {"type": "Feature", "properties": {"n": n}, "geometry": {"type": "Point", "coordinates": [x, y]}}
     for n, g, x, y in places if g == "Area"]}, ensure_ascii=False), encoding="utf-8")
+
+# Headlines are gathered afresh for each build; the last list stands in if that fails.
+if not args.no_news:
+    subprocess.run([sys.executable, str(ROOT / "scripts" / "build_news.py"), str(DIST / "data" / "news.json"), "--previous", base + "data/news.json"], check=False)
+if not (DIST / "data" / "news.json").is_file():
+    (DIST / "data" / "news.json").write_text('{"at":"2026-01-01T00:00Z","items":[]}', encoding="utf-8")
 
 (DIST / ".nojekyll").touch()
 files = [f for f in DIST.rglob("*") if f.is_file()]

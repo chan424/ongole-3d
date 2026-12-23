@@ -160,7 +160,8 @@ for w in ctx:
     if hw and hw in WIDTH and t.get("area") != "yes":
         roads.append(feat({"type": "LineString", "coordinates": c}, k=hw.replace("_link", ""), w=WIDTH[hw],
                           n=clean(t.get("name")), r=t.get("ref") if re.match(r"^(NH|SH|MDR)\d", t.get("ref", "")) else None,
-                          b=1 if t.get("bridge") else None))
+                          b=1 if t.get("bridge") else None,
+                          o=1 if t.get("oneway") == "yes" else None))
         if hw in SPEED:
             for (ida, a), (idb, b) in zip(zip(map(tuple, c), c), zip(map(tuple, c[1:]), c[1:])):
                 node[ida], node[idb] = a, b
