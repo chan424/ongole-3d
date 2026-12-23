@@ -96,6 +96,7 @@ async function boot() {
   drawMini();
   liveNow();
   map.on("move", moved);
+  map.setPixelRatio(sharpest);
   map.on("click", (ev) => mode === "map" && showCard({ name: streetAt(ev.lngLat.lng, ev.lngLat.lat) || "This spot", note: world.area(ev.lngLat.lng, ev.lngLat.lat), at: [ev.lngLat.lng, ev.lngLat.lat] }));
   for (const w of [window, $("map").contentWindow]) {
     w.addEventListener("keydown", keydown);
@@ -107,6 +108,7 @@ async function boot() {
   clearTimeout(slow);
   clearInterval(dead);
   performance.mark("ready:shown");
+  map.on("render", tune);
   $("load").classList.add("done");
   setTimeout(() => ($("load").hidden = true), 700);
   restore();
@@ -210,6 +212,25 @@ function placeSigns() {
       s.b.style.visibility = ok ? "visible" : "hidden";
     }
   }
+}
+
+// ------------------------------------------------------------ smoothness
+// Draw as sharply as the device can manage while still moving smoothly.
+const sharpest = Math.min(devicePixelRatio || 1, touch ? 1.5 : 2);
+let sharp = 1, frames = [], lastFrame = 0;
+function tune() {
+  const now = performance.now(), gap = now - lastFrame;
+  lastFrame = now;
+  if (gap > 200 || document.hidden) return void (frames = []); // paused, not slow
+  frames.push(gap);
+  if (frames.length < 45) return;
+  const mid = frames.sort((a, b) => a - b)[22];
+  frames = [];
+  const next = mid > 27 ? Math.max(sharpest > 1 ? 0.55 : 0.72, sharp - 0.14) : mid < 17.5 ? Math.min(1, sharp + 0.07) : sharp;
+  if (next === sharp || (next > sharp && now < tune.wait)) return;
+  if (next < sharp) tune.wait = now + 20000; // do not go straight back up
+  sharp = next;
+  map.setPixelRatio(sharpest * sharp);
 }
 
 // ---------------------------------------------------- readouts and mini map
@@ -339,6 +360,8 @@ function ui(m) {
   ground();
   document.querySelector('[data-act="satellite"]').disabled = m === "walk" || m === "ride" || m === "fly";
   help(m);
+  $("view").classList.remove("open");
+  document.querySelector('[data-act="menu"]').setAttribute("aria-expanded", "false");
   if (street) showCard(null), openNow(false);
 }
 const stopTour = () => (tourRun++, mode === "tour" && ui("map"));
@@ -702,6 +725,7 @@ const ACT = {
     if (!live) night = false;
     light();
   },
+  menu: (b) => b.setAttribute("aria-expanded", String($("view").classList.toggle("open"))),
   now: () => openNow($("now").hidden),
   streetview: () => {
     const street = mode === "walk" || mode === "fly" || mode === "ride", c = map.getCenter();

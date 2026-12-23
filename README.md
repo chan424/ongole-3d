@@ -20,7 +20,10 @@ The map engine is [GeoLibre](https://github.com/opengeos/GeoLibre) 3.15.0.
 | **Ride to RGUKT** | Pause, change speed or slide along the route | Same |
 | **Tour** | Visits nine landmarks, ending at the campus | Same |
 
-Search finds about 1,200 places. *Evening*, *Satellite*, *Hills* and *Signs* change the view.
+Search finds about 1,200 places. *Evening*, *Satellite*, *Hills*, *Signs* and *Traffic* change the view.
+*Live sky* matches the light and clouds to Ongole right now. *Street View* opens Google Street View at your spot in a new tab, where Google has pictures.
+**Now in Ongole** shows the current weather and air quality, recent local headlines, and food, shops, temples, hospitals and hotels near you.
+Camera markers and some place cards show real photographs.
 *Copy link* gives you a link to exactly what you are looking at. Esc returns to the map.
 
 ![Street level on the ride to the campus](docs/street.jpg)
@@ -31,8 +34,13 @@ Search finds about 1,200 places. *Evening*, *Satellite*, *Hills* and *Signs* cha
 - 45,202 of them have a height estimated from 2023 satellite images. The rest are drawn as one storey.
 - Roofs and ground show the real satellite photo (Esri World Imagery, about half a metre per pixel).
 - The 199,391 trees stand where a 1 m canopy map (Meta and World Resources Institute) shows one. Their shapes are generated.
-- Walls, windows, doors, shops, balconies, water tanks and wall colours are generated, as are road markings, road surfaces and street lighting. They are not photographs of the real places.
-- Campus blocks are traced from the height data, because the campus is mapped only as one outline.
+- Walls, windows, doors, balconies, water tanks and wall colours are generated, as are road surfaces, markings, poles and wires. They are not photographs of the real places.
+- Name boards carry real names from the map data, on the building nearest to each mapped place. Goods and shutters are generated.
+- **Vehicles, people and cattle are simulated.** They are not live traffic. The *Live traffic* links open Google Maps.
+- The SSN / RGUKT campus is modelled by hand from satellite pictures and photographs. Its layout and character follow the real buildings; exact sizes and small details are approximate.
+- Temples, mosques and churches get a typical roof for their kind. The Jewett church is coloured after photographs.
+- Weather and air quality are model values for the town from Open-Meteo, not a sensor on a street.
+- Headlines are chosen by keywords from publishers' feeds every six hours. Stories about crime and deaths are left out.
 - The ground is flat while walking, flying or riding.
 - The ride follows OpenStreetMap roads. Do not use it for navigation.
 
@@ -42,9 +50,11 @@ Search finds about 1,200 places. *Evening*, *Satellite*, *Hills* and *Signs* cha
 | --- | --- |
 | `site/` | The explorer page, its code and the map data |
 | `plugin/` | A small GeoLibre plugin that hands the map to the explorer page |
-| `site/assets/town.js` | Draws the buildings, shadows, trees and roads over the GeoLibre map |
+| `site/assets/town.js`, `shaders.js` | Draw the buildings, shadows, trees and roads over the GeoLibre map |
+| `site/assets/campus.js`, `props.js`, `geo.js` | Models of the campus, vehicles, people, poles and roofs, built in code |
+| `site/assets/traffic.js`, `live.js` | The simulated street life; weather, air and headlines |
 | `config/` | The GeoLibre project, map style and lock-down policy |
-| `scripts/` | `build_site.py` makes the site; `fetch_sources.py`, `build_data.py` and `build_trees.py` remake the data |
+| `scripts/` | `build_site.py` makes the site; `build_news.py` gathers headlines; `fetch_sources.py`, `build_data.py` and `build_trees.py` remake the data |
 
 Build it yourself with Python 3.9 or newer (no packages needed):
 
@@ -67,4 +77,6 @@ Code: [MIT](LICENSE). Map data in `site/data/`: © OpenStreetMap contributors an
 [ODbL](https://opendatacommons.org/licenses/odbl/); heights from Google Open Buildings 2.5D Temporal, CC BY 4.0;
 trees derived from High Resolution Canopy Height Maps by Meta and World Resources Institute, CC BY 4.0.
 Satellite images are loaded live from Esri World Imagery (© Esri, Maxar, Earthstar Geographics) and are not stored here,
-apart from the screenshots above. Typeface: Anek Telugu, SIL Open Font License.
+apart from the screenshots above. Surface textures: [Poly Haven](https://polyhaven.com/license), CC0.
+Photographs in `site/photos/` are from Wikimedia Commons, resized; each author and licence is in `site/data/photos.json` and on the credits page.
+Weather and air quality: [Open-Meteo](https://open-meteo.com/), CC BY 4.0. Headlines belong to their publishers and link to them. Typeface: Anek Telugu, SIL Open Font License.

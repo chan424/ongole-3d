@@ -115,3 +115,34 @@ export class Geo {
       }
   }
 }
+
+/**
+ * A coarser copy for viewing from further away: corners that fall in the same
+ * `cell` metres become one, and triangles that vanish are dropped.
+ */
+export function simplify(g, cell) {
+  const f = new Float32Array(g.b), u = new Uint32Array(g.b), i8 = new Int8Array(g.b), seen = new Map(), to = new Uint32Array(g.n), done = new Set();
+  const out = { b: new ArrayBuffer(g.n * 20), n: 0, i: [] }, w = new Uint32Array(out.b);
+  for (let v = 0; v < g.n; v++) {
+    const o = v * 5, b = v * 20 + 12, face = (Math.round(i8[b] / 80) + 1) * 9 + (Math.round(i8[b + 1] / 80) + 1) * 3 + Math.round(i8[b + 2] / 80) + 1;
+    const k = `${Math.round(f[o] / cell)},${Math.round(f[o + 1] / cell)},${Math.round(f[o + 2] / cell)},${face},${u[o + 4]}`;
+    let s = seen.get(k);
+    if (s === undefined) {
+      seen.set(k, (s = out.n++));
+      for (let j = 0; j < 5; j++) w[s * 5 + j] = u[o + j];
+    }
+    to[v] = s;
+  }
+  const p = new Float32Array(out.b), at = (v) => `${Math.round(p[v * 5] / cell)},${Math.round(p[v * 5 + 1] / cell)},${Math.round(p[v * 5 + 2] / cell)}`;
+  for (let t = 0; t < g.i.length; t += 3) {
+    const [a, b, c] = [to[g.i[t]], to[g.i[t + 1]], to[g.i[t + 2]]];
+    if (a === b || b === c || a === c) continue;
+    const pa = at(a), pb = at(b), pc = at(c);
+    if (pa === pb || pb === pc || pa === pc) continue;
+    const k = [a, b, c].sort((x, y) => x - y).join();
+    if (done.has(k)) continue;
+    done.add(k);
+    out.i.push(a, b, c);
+  }
+  return out;
+}

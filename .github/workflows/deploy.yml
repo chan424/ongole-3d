@@ -4,6 +4,10 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  # Refresh the headlines. GitHub pauses this after 60 days without a commit;
+  # the map keeps working, and "Enable workflow" on the Actions page resumes it.
+  schedule:
+    - cron: "17 */6 * * *"
 
 # Nothing by default; each job asks only for what it needs.
 permissions: {}

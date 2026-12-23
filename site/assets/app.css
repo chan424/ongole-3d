@@ -74,7 +74,7 @@ button{cursor:pointer;border:0;background:none;padding:0;touch-action:manipulati
 .row button:hover{filter:brightness(.95)}
 
 .card figure{margin:12px 0 0;position:relative}
-.card img{display:block;width:100%;height:auto;max-height:38vh;object-fit:cover;border-radius:6px;background:#e6eae7}
+.card img{display:block;width:100%;height:auto;max-height:26vh;object-fit:cover;border-radius:6px;background:#e6eae7}
 .card figcaption{font-size:12.5px;color:#4c5753;margin-top:4px;overflow-wrap:anywhere}
 .card figure button{position:absolute;right:8px;top:8px;background:#fff;border-radius:5px;padding:6px 10px 3px;font-size:14px;box-shadow:0 2px 8px #0004}
 .card a{color:var(--deep)}
@@ -85,7 +85,9 @@ button{cursor:pointer;border:0;background:none;padding:0;touch-action:manipulati
 .now span::after{content:" ▾"}
 .now[aria-expanded=true] span::after{content:" ▴"}
 .now:hover span{text-decoration:underline}
-.now-card{max-height:calc(100vh - 330px);overflow:auto;overscroll-behavior:contain}
+.card{max-height:calc(100vh - 310px);overflow:auto;overscroll-behavior:contain}
+.view .more{display:none}
+[data-mode=ride] .now-card,[data-mode=walk] .now-card,[data-mode=fly] .now-card{max-height:calc(100vh - 360px)}
 .now-card h3{margin:16px 0 4px;font-size:17px;font-weight:600;font-stretch:86%}
 .now-card ul{margin:0;padding:0;list-style:none}
 .now-card li{padding:8px 0 6px;border-top:1px solid #e6eae7;line-height:1.3}
@@ -147,13 +149,22 @@ button{cursor:pointer;border:0;background:none;padding:0;touch-action:manipulati
   .card{top:auto;bottom:calc(166px + var(--sb));width:calc(100vw - 86px)}
   .ridebar,.help{bottom:calc(208px + var(--sb))}
   [data-mode=ride] .card{bottom:calc(272px + var(--sb))}
-  .nameplate{top:calc(146px + env(safe-area-inset-top,0px));left:var(--gap);transform:none;text-align:left;max-width:calc(100vw - 150px);padding:6px 12px 3px}
+  .nameplate{left:var(--gap);transform:none;text-align:left;max-width:calc(100vw - 150px);padding:6px 12px 3px;top:calc(112px + env(safe-area-inset-top,0px))}
   [data-mode=walk] .board,[data-mode=fly] .board,[data-mode=ride] .board{padding-bottom:10px}
-  .now-card{max-height:46vh}
+  .card{max-height:52vh}
+  .now-card{max-height:46vh!important}
+  [data-mode=walk] .board .now,[data-mode=fly] .board .now,[data-mode=ride] .board .now{display:none}
+  [data-mode=walk] .view,[data-mode=fly] .view,[data-mode=ride] .view{top:calc(112px + env(safe-area-inset-top,0px))}
   [data-mode=map] .card img,[data-mode=tour] .card img{max-height:22vh}
   .lift{bottom:calc(130px + var(--sb))}
   .pad{bottom:calc(208px + var(--sb));left:18px}
   .help{bottom:calc(346px + var(--sb))}
 }
-@media (max-height:560px){.pad{bottom:120px}.view button:nth-child(n+3){display:none}}
+@media (max-width:760px),(max-height:560px){
+  .view .more{display:block;font-weight:500}
+  .view .more::after{content:" ▾"}.view.open .more::after{content:" ▴"}
+  .view:not(.open) button:not(.more){display:none}
+  .view:not(.open) .more{border:0}
+}
+@media (max-height:560px){.pad{bottom:120px}}
 @media (prefers-reduced-motion:reduce){.load i{animation:none}#fade,.load,.help{transition:none}}

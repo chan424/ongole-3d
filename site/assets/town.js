@@ -4,6 +4,7 @@
 import { BODY_VS, BODY_FS, SHADOW_FS, TREE_VS, TREE_FS, ROAD_VS, ROAD_FS, GROUND_VS, GROUND_FS, PROP_VS, PROP_FS, LEAF_VS, LEAF_FS, LEAF_SHADOW_FS, SKY_VS, SKY_FS, BOARD_VS, BOARD_FS } from "./shaders.js";
 import { campus, CENTRE } from "./campus.js";
 import { make } from "./props.js";
+import { simplify } from "./geo.js";
 import { Traffic } from "./traffic.js";
 
 const Z = 16, N = 2 ** Z;
@@ -218,7 +219,7 @@ export function townLayer(world, treeBytes, places = []) {
     const cx = Math.floor((x - 79.9) / 0.002), cy = Math.floor((y - 15.4) / 0.002);
     for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) yield world.cell(cx + i, cy + j) ?? [];
   }
-  let gl, map, P = {}, blank, square, mats, leafs, leaf, shadow, props = {}, moving = {}, campusMesh, clock = 0, trees = [];
+  let gl, map, P = {}, blank, square, mats, leafs, leaf, shadow, props = {}, moving = {}, campusMesh, campusFar = {}, clock = 0, trees = [];
   const cells = new Map();
   const cellAt = (lng, lat) => Math.floor(mercX(lng) * N) * 1e5 + Math.floor(mercY(lat) * N);
   const cell = (k) => {
@@ -418,7 +419,7 @@ export function townLayer(world, treeBytes, places = []) {
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, leaf.ib);
     gl.bindVertexArray(null);
     return {
-      card, palms: propVao(props.palm, pb), pn: c.palms.length / 8,
+      card, palms: [props.palm, props.palm.lo, props.palm.far].map((m) => ({ vao: propVao(m, pb), n: m.n })), pn: c.palms.length / 8,
       n: c.trees.count, bufs: [data, pb],
       vaos: trees.map((t) => {
         const vao = gl.createVertexArray();
@@ -457,6 +458,8 @@ export function townLayer(world, treeBytes, places = []) {
     gl.bindVertexArray(null);
     return vao;
   };
+  /** The campus in as much detail as the distance deserves. */
+  const campusAt = (d, k = small ? 0.5 : 1) => (d < 260 * k ? campusMesh : d < 650 * k ? campusFar[0.45] : d < 1800 * k ? campusFar[0.9] : campusFar[1.6]) ?? campusMesh;
   const lone = (m) => (gl.vertexAttrib4f(3, 0, 0, 0, 0), gl.vertexAttrib4f(4, 1, 1, 1, 1), m);
   /** Poles beside the wider streets of a cell, and the wires between them. */
   function poles(c) {
@@ -565,7 +568,7 @@ export function townLayer(world, treeBytes, places = []) {
   }
   const sharpen = (target = gl.TEXTURE_2D) => {
     const ext = gl.getExtension("EXT_texture_filter_anisotropic");
-    if (ext) gl.texParameterf(target, ext.TEXTURE_MAX_ANISOTROPY_EXT, small ? 4 : 8);
+    if (ext) gl.texParameterf(target, ext.TEXTURE_MAX_ANISOTROPY_EXT, small ? 2 : 4);
   };
   async function loadMaterials() {
     const img = await createImageBitmap(await (await fetch(new URL("materials.webp", import.meta.url))).blob());
@@ -638,6 +641,7 @@ export function townLayer(world, treeBytes, places = []) {
     photo: true,
     street: false, // walking, riding or flying low: draw tarmac
     eye: null, // [lng, lat, metres]
+    get programs() { return P; }, // for measuring
     life: true, // vehicles and people
     dull: 0, // 0 sunny .. 1 overcast
     cloud: 0.35, // share of sky covered
@@ -707,11 +711,24 @@ export function townLayer(world, treeBytes, places = []) {
       gl.bindVertexArray(null);
       for (const k of ["car", "suv", "auto", "bike", "pair", "bus", "lorry", "man", "woman", "bull", "pole", "palm", "temple", "mosque", "church"]) {
         props[k] = propMesh(make(k));
-        const ib = gl.createBuffer(); // refilled every frame
-        if (!/pole|palm|temple|mosque|church/.test(k)) moving[k] = { ib, vao: propVao(props[k], ib), n: 0 };
+        if (k !== "pole") props[k].lo = propMesh(simplify(make(k), k === "palm" ? 0.5 : /man/.test(k) ? 0.12 : 0.25));
+        if (k === "palm") props[k].far = propMesh(simplify(make(k), 0.8));
+        const ib = gl.createBuffer(), far = gl.createBuffer(); // refilled every frame
+        if (!/pole|palm|temple|mosque|church/.test(k)) moving[k] = { near: { ib, vao: propVao(props[k], ib), idx: props[k].n, n: 0 }, far: { ib: far, vao: propVao(props[k].lo, far), idx: props[k].lo.n, n: 0 } };
       }
       campusMesh = propMesh(model.geo);
       campusMesh.vao = propVao(campusMesh);
+      campusFar = {};
+      try {
+        const job = new Worker(new URL("campus-lod.js", import.meta.url), { type: "module" });
+        job.onmessage = ({ data: m }) => {
+          campusFar[m.cell] = propMesh(m);
+          campusFar[m.cell].vao = propVao(campusFar[m.cell]);
+          map?.triggerRepaint();
+        };
+      } catch (e) {
+        console.warn("campus copies:", e.message); // the full model still draws
+      }
       for (const c of cells.values()) c.body = c.extra = c.road = c.grove = c.tex = c.pole = c.sign = c.holy = null, (c.level = 0);
     },
     onRemove() {
@@ -771,6 +788,9 @@ export function townLayer(world, treeBytes, places = []) {
       F.R = R;
       F.at = close ? [(ex - GX) / GM + Math.sin(b) * R * ahead, (ey - GY) / GM - Math.cos(b) * R * ahead] : this.street ? [(ex - GX) / GM + Math.sin(b) * alt * 1.6, (ey - GY) / GM - Math.cos(b) * alt * 1.6] : [(mercX(mid.lng) - GX) / GM, (mercY(mid.lat) - GY) / GM];
       F.shade = R < 1500;
+      const step = R * 0.12; // move in steps so the shadow map can be reused between frames
+      F.focus = F.at;
+      F.at = F.at.map((v) => Math.round(v / step) * step);
       if (F.shade) {
         const rl = Math.hypot(S[0], S[1]), ri = [S[1] / rl, -S[0] / rl, 0], v = [ri[1] * S[2], -ri[0] * S[2], ri[0] * S[1] - ri[1] * S[0]], k = 1 / (2 * R), D = 1 / (2.6 * R + 140), px = shadow.S;
         const a = (ri[0] * F.at[0] + ri[1] * F.at[1]) * k * px, c = (v[0] * F.at[0] + v[1] * F.at[1]) * k * px;
@@ -816,7 +836,7 @@ export function townLayer(world, treeBytes, places = []) {
       });
       go(P.propShade, (u) => {
         gl.uniform1f(u.u_time, 0);
-        if (Math.hypot((CX - GX) / GM - F.at[0], (CY - GY) / GM - F.at[1]) < F.R * 1.45 + 260) gl.uniformMatrix4fv(u.u_m, false, F.light(F.campus, true)), lone(), gl.bindVertexArray(campusMesh.vao), gl.drawElements(gl.TRIANGLES, campusMesh.n, gl.UNSIGNED_INT, 0);
+        if (Math.hypot((CX - GX) / GM - F.at[0], (CY - GY) / GM - F.at[1]) < F.R * 1.45 + 260) gl.uniformMatrix4fv(u.u_m, false, F.light(F.campus, true)), lone(), gl.bindVertexArray((campusFar[0.45] ?? campusMesh).vao), gl.drawElements(gl.TRIANGLES, (campusFar[0.45] ?? campusMesh).n, gl.UNSIGNED_INT, 0);
       });
       if (F.R < 700)
         go(P.treeShade, (u) => {
@@ -866,15 +886,18 @@ export function townLayer(world, treeBytes, places = []) {
         this.lifeAt = t0;
         base = [Math.round(at[0] / 100) * 100, Math.round(at[1] / 100) * 100];
         this.lifeFrame = F.frame(GX + base[0] * GM, GY + base[1] * GM, GM, this.lifeFrame);
-        const by = {};
+        const by = {}, sharp = this.street ? 42 : zoom > 18.6 ? 1e9 : 0;
         for (const o of traffic.list) {
-          if (this.street && Math.hypot(o.x - me[0], o.y - me[1]) < (o.K.walk ? 0.8 : o.K.len / 2 + (alt < 3 ? 0.6 : 2.4)) && alt < 9) continue;
-          (by[o.kind] ??= []).push(o.x - base[0], o.y - base[1], 0, o.a, ...o.tint, o.size);
+          const d = Math.hypot(o.x - me[0], o.y - me[1]);
+          if (this.street && d < (o.K.walk ? 0.8 : o.K.len / 2 + (alt < 3 ? 0.6 : 2.4)) && alt < 9) continue;
+          ((by[o.kind] ??= { near: [], far: [] })[Math.max(d, alt) < sharp || sharp > 1e8 ? "near" : "far"]).push(o.x - base[0], o.y - base[1], 0, o.a, ...o.tint, o.size);
         }
-        for (const [k, m] of Object.entries(moving)) {
-          m.n = (by[k]?.length ?? 0) / 8;
-          if (m.n) gl.bindBuffer(gl.ARRAY_BUFFER, m.ib), gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(by[k]), gl.DYNAMIC_DRAW);
-        }
+        for (const [k, m] of Object.entries(moving))
+          for (const e of ["near", "far"]) {
+            const v = by[k]?.[e] ?? [], q = m[e];
+            q.n = v.length / 8;
+            if (q.n) gl.bindBuffer(gl.ARRAY_BUFFER, q.ib), gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(v), gl.DYNAMIC_DRAW);
+          }
       }
       // --- shared state
       const hazeK = [1 / ((this.eye ? 2600 : 9000) * (1 - 0.45 * this.dull)), this.eye ? 0.78 : 0.35];
@@ -916,17 +939,6 @@ export function townLayer(world, treeBytes, places = []) {
       gl.disable(gl.DEPTH_TEST);
       gl.depthMask(false);
       gl.disable(gl.BLEND);
-      // --- sky
-      if (this.eye || map.getPitch() > 62) {
-        const u = use(P.sky), f = F.frame(mercX(eye[0]), mercY(eye[1]), GM, (this.skyFrame ??= {}));
-        // Built in double precision: the eye sits at the origin of this frame.
-        const M = args.defaultProjectionData.mainMatrix, m = new Float64Array(16);
-        for (let r = 0; r < 4; r++) (m[r] = M[r] * GM), (m[4 + r] = M[4 + r] * GM), (m[8 + r] = M[8 + r] * GM), (m[12 + r] = M[r] * f.ox + M[4 + r] * f.oy + M[8 + r] * GM * alt + M[12 + r]);
-        gl.uniformMatrix4fv(u.u_inv, false, new Float32Array(invert(m)));
-        gl.uniform1f(u.u_cloud, this.cloud);
-        gl.bindVertexArray(square);
-        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-      }
       gl.enable(gl.BLEND);
       gl.blendEquation(gl.FUNC_ADD);
       gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
@@ -967,12 +979,12 @@ export function townLayer(world, treeBytes, places = []) {
       }
       {
         const u = flatten(P.propShade);
-        if (CF.on && CF.d < 2500) bind(u, CF), lone(), mesh(campusMesh);
-        if (alive) for (const [k, m] of Object.entries(moving)) if (m.n) bind(u, this.lifeFrame), many(m.vao, props[k].n, m.n, gl.UNSIGNED_INT);
+        if (CF.on && CF.d < 2500) bind(u, CF), lone(), mesh(campusFar[0.9] ?? campusMesh);
+        if (alive) for (const m of Object.values(moving)) for (const q of [m.near, m.far]) if (q.n) bind(u, this.lifeFrame), many(q.vao, q.idx, q.n, gl.UNSIGNED_INT);
         for (const c of seen) {
           if (c.holy && c.d < REACH.tree) for (const o of c.holy.list) bind(u, c), many(o.vao, props[o.kind].n, o.n, gl.UNSIGNED_INT);
           if (c.pole?.n && c.d < REACH.prop * 0.5) bind(u, c), many(c.pole.vao, props.pole.n, c.pole.n, gl.UNSIGNED_INT);
-          if (c.grove?.pn && c.d < REACH.prop) bind(u, c), many(c.grove.palms, props.palm.n, c.grove.pn, gl.UNSIGNED_INT);
+          if (c.grove?.pn && c.d < REACH.prop) bind(u, c), many(c.grove.palms[2].vao, c.grove.palms[2].n, c.grove.pn, gl.UNSIGNED_INT);
         }
       }
       if (withTrees) {
@@ -994,12 +1006,15 @@ export function townLayer(world, treeBytes, places = []) {
       }
       {
         const u = use(P.prop);
-        if (CF.on) bind(u, CF), lone(), mesh(campusMesh), (tris += campusMesh.n / 3);
-        if (alive) for (const [k, m] of Object.entries(moving)) if (m.n) bind(u, this.lifeFrame), many(m.vao, props[k].n, m.n, gl.UNSIGNED_INT), (tris += (props[k].n / 3) * m.n);
+        if (CF.on) bind(u, CF), lone(), mesh(campusAt(CF.d)), (tris += campusAt(CF.d).n / 3);
+        if (alive) for (const m of Object.values(moving)) for (const q of [m.near, m.far]) if (q.n) bind(u, this.lifeFrame), many(q.vao, q.idx, q.n, gl.UNSIGNED_INT), (tris += (q.idx / 3) * q.n);
         for (const c of seen) {
           if (c.holy && c.d < 4000) for (const o of c.holy.list) bind(u, c), many(o.vao, props[o.kind].n, o.n, gl.UNSIGNED_INT);
           if (c.pole?.n && c.d < REACH.prop) bind(u, c), many(c.pole.vao, props.pole.n, c.pole.n, gl.UNSIGNED_INT);
-          if (c.grove?.pn && c.d < REACH.tree) bind(u, c), many(c.grove.palms, props.palm.n, c.grove.pn, gl.UNSIGNED_INT), (tris += (props.palm.n / 3) * c.grove.pn);
+          if (c.grove?.pn && c.d < REACH.tree) {
+            const q = c.grove.palms[c.d < 60 ? 0 : c.d < 260 ? 1 : 2];
+            bind(u, c), many(q.vao, q.n, c.grove.pn, gl.UNSIGNED_INT), (tris += (q.n / 3) * c.grove.pn);
+          }
         }
       }
       {
@@ -1019,6 +1034,19 @@ export function townLayer(world, treeBytes, places = []) {
         }
         u = use(P.leaf);
         for (const c of seen) if (cards(c)) bind(u, c), many(c.grove.card, leaf.n, c.grove.n, gl.UNSIGNED_SHORT), (tris += (leaf.n / 3) * c.grove.n);
+      }
+      // --- sky, only where nothing stands in front of it
+      if (this.eye || map.getPitch() > 62) {
+        const u = use(P.sky), f = F.frame(mercX(eye[0]), mercY(eye[1]), GM, (this.skyFrame ??= {}));
+        // Built in double precision: the eye sits at the origin of this frame.
+        const M = args.defaultProjectionData.mainMatrix, m = new Float64Array(16);
+        for (let r = 0; r < 4; r++) (m[r] = M[r] * GM), (m[4 + r] = M[4 + r] * GM), (m[8 + r] = M[8 + r] * GM), (m[12 + r] = M[r] * f.ox + M[4 + r] * f.oy + M[8 + r] * GM * alt + M[12 + r]);
+        gl.uniformMatrix4fv(u.u_inv, false, new Float32Array(invert(m)));
+        gl.uniform1f(u.u_cloud, this.cloud);
+        gl.depthMask(false);
+        gl.bindVertexArray(square);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+        gl.depthMask(true);
       }
       if (this.street && alt < 60) {
         const u = use(P.propShade);

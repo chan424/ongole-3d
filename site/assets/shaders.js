@@ -12,7 +12,7 @@ uniform vec3 u_sun; uniform float u_night, u_dull; uniform vec3 u_eye; uniform v
 uniform highp sampler2DShadow u_sm; uniform mat4 u_sl; uniform vec2 u_son; // on, texel size in metres
 uniform mediump sampler2DArray u_mat;
 float shade(vec3 p, vec3 n){
-  if(u_son.x<.5) return 1.;
+  if(u_son.x<.5||dot(n,u_sun)<=0.) return 1.;
   vec3 q=(u_sl*vec4(p+n*(u_son.y*2.2+.05),1.)).xyz; vec2 e=abs(q.xy-.5);
   if(max(e.x,e.y)>.495||q.z>.999) return 1.;
   float s=0., t=1./2048.; float a=h2(gl_FragCoord.xy)*6.28; vec2 r=vec2(cos(a),sin(a))*t*1.3;
@@ -69,7 +69,9 @@ void main(){
   if(kind<.5){
     n=vec3(v_n.xy,0.); vec2 tg=vec2(n.y,-n.x); bool back=!gl_FrontFacing; if(back) n=-n;
     float z=v_p.z, px=max(fwidth(v_s),fwidth(z))*.75+.004, near=smoothstep(260.,60.,dist);
-    float ao=mix(.55,1.,smoothstep(0.,2.6,z)), sh=shade(v_p,n);
+    float ao=mix(.55,1.,smoothstep(0.,2.6,z));
+    if(px>1.15&&u_night<.01&&flags<7.5){ vec3 r=lits(wall*.86,n,ao,1.); if(u_photo<.5) r=mix(r,wall*.93*mix(.86,1.,abs(n.y)),.6); o=vec4(haze(r,dist),1.); return; }
+    float sh=shade(v_p,n);
     vec3 pl=texture(u_mat,vec3(vec2(v_s,z)*.23+seed*7.,0.)).rgb*2., pl2=texture(u_mat,vec3(vec2(v_s,z)*.071+seed*3.,6.)).rgb*2.;
     float age=h1(seed*41.); c=wall*mix(vec3(1.),pl,(.20+.42*age)*u_photo)*mix(vec3(1.),pl2,.35*u_photo);
     if(flags>7.5){ // dark hewn stone with brick dressings, as on the Jewett church
@@ -88,7 +90,7 @@ void main(){
     c=mix(c,trim,band*.9*u_photo); c=mix(c,tk<.55?trim*.75:c*.62,smoothstep(.55+px,.55,z));
     vec3 det=c; float spec=0.;
     vec2 vt=vec2(dot(view.xy,tg),view.z)/max(dot(view.xy,n.xy),.12); // slope of the sight line into the wall
-    if(L>1.8){
+    if(L>1.8&&fade>.01){
       bool ground=f<.5&&front;
       bool glassy=shop&&f>.5&&front&&h1(seed*23.)>.62;
       if(ground&&(shop||bay==floor(bays*.5))){
@@ -202,7 +204,7 @@ void main(){
     // bitumen patches, tyre tracks, oil along the lanes
     float pt=smoothstep(.70,.72,vn(floor(v_p*.22)+.5)*.6+.45*vn(v_p*.6)); c=mix(c,c*.66,pt*.8);
     float lane=abs(abs(d)-hw*.48); c*=1.-.13*exp(-lane*lane*2.2)*step(2.4,hw)*step(v_k.y,.5);
-    c=mix(c,vec3(.50,.43,.34),mix(.62,.3,step(5.,hw))*smoothstep(hw*.62,hw,d)*(.35+.75*mid));
+    c=mix(c,vec3(.50,.43,.34),mix(.62,.10,step(4.,hw))*smoothstep(hw*.62,hw,d)*(.35+.75*mid));
     c*=1.-.10*smoothstep(.62,.70,big);
     if(hw>3.4&&v_k.y<.5){
       float wear=.55+.45*step(.30,mid), dash=step(fract(v_s/9.),.36)*smoothstep(.09+px,.09,d);
@@ -225,9 +227,11 @@ void main(){
   float dist=length(u_eye-vec3(v_p,0.)), a=smoothstep(900.,250.,dist); if(a<=0.) discard;
   vec2 w=vec2(vn(v_p*.9),vn(v_p*.9+50.))-.5; vec3 c=pow(texture(u_tex,(v_p+w*1.6)/u_size).rgb,vec3(.84));
   float g=smoothstep(-.03,.05,c.g-max(c.r,c.b)), big=vn(v_p*.35)*.6+vn(v_p*1.3)*.4, k=smoothstep(160.,30.,dist);
+  if(k>.01){
   vec3 t1=texture(u_mat,vec3(v_p*.27,3.)).rgb*2., t2=texture(u_mat,vec3(v_p*.33,4.)).rgb*2., t3=texture(u_mat,vec3(v_p*.36,5.)).rgb*2.;
   vec3 soil=mix(vec3(.56,.48,.38)*t1,vec3(.58,.50,.38)*t2,smoothstep(.4,.6,vn(v_p*.12))), grass=vec3(.36,.42,.18)*t3*(.7+.6*big);
   vec3 gd=mix(soil,grass,g*smoothstep(.30,.55,big+g*.15)); c=mix(c*mix(vec3(1.),t1,.4),mix(gd,gd*c*2.3,.45),.72*k);
+  }
   vec3 r=mix(c*(.80+.42*max(u_sun.z,0.)),c*vec3(.50,.43,.44),u_night); o=vec4(haze(r,dist)*a,a);
 }`;
 
@@ -312,7 +316,7 @@ in vec2 a_g; out vec2 v_q; void main(){ v_q=a_g*2.-1.; gl_Position=vec4(v_q,.999
 export const SKY_FS = `#version 300 es
 precision highp float; in vec2 v_q; out vec4 o; uniform mat4 u_inv; uniform vec3 u_sun; uniform float u_night,u_dull,u_cloud,u_time;
 ${NOISE}
-float fbm(vec2 p){ float s=0.,a=.5; for(int i=0;i<5;i++){ s+=a*vn(p); p=mat2(.8,.6,-.6,.8)*p*2.07; a*=.5; } return s; }
+float fbm(vec2 p){ float s=0.,a=.5; for(int i=0;i<4;i++){ s+=a*vn(p); p=mat2(.8,.6,-.6,.8)*p*2.07; a*=.5; } return s; }
 void main(){
   vec4 a=u_inv*vec4(v_q,-.5,1.), b=u_inv*vec4(v_q,.9,1.); vec3 d=normalize(b.xyz/b.w-a.xyz/a.w); if(d.z<-.004) discard;
   float z=max(d.z,0.), s=max(dot(d,u_sun),0.);
@@ -320,8 +324,8 @@ void main(){
   c=mix(c,mix(vec3(.72,.74,.76),vec3(.52,.56,.61),smoothstep(0.,.5,z)),u_dull);
   vec3 e=mix(vec3(.72,.40,.26),vec3(.07,.10,.22),pow(smoothstep(0.,.42,z),.5)); e=mix(e,vec3(1.,.55,.28),pow(s,5.)*.5);
   vec2 sp=d.xy/(z+.35)*160.; e+=step(.9975,h2(floor(sp)))*smoothstep(.2,.6,z)*.8*(1.-u_cloud);
-  vec2 p=d.xy/(z+.10)*1.1+u_time*.004; float f=fbm(p*1.3+3.), m=smoothstep(.72-.42*u_cloud,.92-.30*u_cloud,f+.12*fbm(p*4.));
-  float lt=clamp(.5+(f-fbm(p*1.3+3.+u_sun.xy*.16))*3.2,0.,1.); vec3 cl=mix(mix(vec3(.66,.70,.76),vec3(1.,.99,.96),lt),vec3(.56,.58,.61),u_dull*.7);
+  vec2 p=d.xy/(z+.10)*1.1+u_time*.004; float f=fbm(p*1.3+3.), m=smoothstep(.72-.42*u_cloud,.92-.30*u_cloud,f+.10*vn(p*6.));
+  float lt=m<.01?.5:clamp(.5+(f-fbm(p*1.3+3.+u_sun.xy*.16))*3.2,0.,1.); vec3 cl=mix(mix(vec3(.66,.70,.76),vec3(1.,.99,.96),lt),vec3(.56,.58,.61),u_dull*.7);
   m*=smoothstep(.015,.16,z); c=mix(c,cl,m*.9); e=mix(e,mix(vec3(.16,.14,.22),vec3(.72,.42,.32),lt*.7),m*.7);
   o=vec4(mix(c,e,u_night),1.);
 }`;
