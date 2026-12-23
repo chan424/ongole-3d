@@ -45,7 +45,8 @@ export class World {
       const t = Math.max(0, Math.min(1, (ux * vx + uy * vy) / (ux * ux + uy * uy || 1)));
       if (Math.hypot(vx - ux * t, vy - uy * t) > (s.p.w ?? 4) / 2 - 0.2) continue;
       const h = g + s.z[0] + (s.z[1] - s.z[0]) * t;
-      if (Math.abs(h - from) <= 1.2) on = on === null || Math.abs(h - from) < Math.abs(on - from) ? h : on;
+      // Where a slip road leaves a ramp the two differ a little: step across.
+      if (h - from <= 1.5 && from - h <= 2.2) on = on === null || Math.abs(h - from) < Math.abs(on - from) ? h : on;
       else if (!s.p.b && h > from) wall = true;
     }
     return on ?? (wall || from - g > 1.4 ? null : g);
