@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://wayback.maptiles.arcgis.com https://api.open-meteo.com https://air-quality-api.open-meteo.com; frame-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://wayback.maptiles.arcgis.com https://wayback-a.maptiles.arcgis.com https://wayback-b.maptiles.arcgis.com https://api.open-meteo.com https://air-quality-api.open-meteo.com; frame-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Ongole in 3D</title>
@@ -35,7 +35,6 @@
   <button data-act="evening" aria-pressed="false">Evening</button>
   <button data-act="satellite" aria-pressed="true">Satellite</button>
   <button data-act="signs" aria-pressed="true">Signs</button>
-  <button data-act="life" aria-pressed="true">Traffic</button>
   <button data-act="live" aria-pressed="false" title="Match the light and clouds to Ongole right now">Live sky</button>
   <button data-act="streetview" title="Opens Google Street View at this spot in a new tab">Street View ↗</button>
   <button data-act="share">Copy link</button>
@@ -73,7 +72,7 @@
   <h3 id="n-near">Places near the view</h3>
   <div class="chips" id="n-chips"></div>
   <ul id="n-places"></ul>
-  <p class="fine">Vehicles and people on the map are simulated, not live. Weather and air: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>.</p>
+  <p class="fine">The streets are shown empty: there is no free live traffic feed for Ongole. Weather and air: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>.</p>
 </section>
 
 <div class="ridebar" id="ridebar" hidden>

@@ -100,9 +100,12 @@ async function boot() {
   drawMini();
   liveNow();
   map.on("move", moved);
-  map.setPixelRatio(sharpest);
+  measure();
   map.on("click", (ev) => mode === "map" && showCard({ name: streetAt(ev.lngLat.lng, ev.lngLat.lat) || "This spot", note: world.area(ev.lngLat.lng, ev.lngLat.lat), at: [ev.lngLat.lng, ev.lngLat.lat] }));
+  addEventListener("wheel", zoomMap, { passive: false });
   for (const w of [window, $("map").contentWindow]) {
+    w.addEventListener("wheel", (ev) => ev.ctrlKey && ev.preventDefault(), { passive: false });
+    for (const g of ["gesturestart", "gesturechange"]) w.addEventListener(g, (ev) => ev.preventDefault(), { passive: false });
     w.addEventListener("keydown", keydown);
     w.addEventListener("keyup", (ev) => mover.keys.delete(ev.code));
     w.addEventListener("blur", () => mover.keys.clear());
@@ -113,6 +116,8 @@ async function boot() {
   clearInterval(dead);
   performance.mark("ready:shown");
   map.on("render", tune);
+  map.on("move", rest);
+  rest();
   $("load").classList.add("done");
   setTimeout(() => ($("load").hidden = true), 700);
   restore();
@@ -216,22 +221,57 @@ function placeSigns() {
 }
 
 // ------------------------------------------------------------ smoothness
-// Draw as sharply as the device can manage while still moving smoothly.
-const sharpest = Math.min(devicePixelRatio || 1, touch ? 1.5 : 2);
-let sharp = 1, frames = [], lastFrame = 0;
+// While moving, draw as sharply as the device can manage smoothly. Once the
+// view rests, draw it at the full sharpness of the screen.
+let sharpest = 1, sharp = 1, ratio = 0, resting = false, restTimer = 0, frames = [], lastFrame = 0;
+/** Dots per page pixel this screen can show. Follows the browser's own zoom. */
+function measure() {
+  const most = touch ? 2.6e6 : 5e6; // dots in one picture
+  sharpest = Math.max(0.8, Math.min(devicePixelRatio || 1, Math.sqrt(most / (innerWidth * innerHeight))));
+  setSharp(true);
+}
+function setSharp(force) {
+  const quick = Math.min(sharpest, touch ? 1.5 : 2, Math.sqrt((touch ? 1.1e6 : 3.2e6) / (innerWidth * innerHeight)));
+  const next = resting ? sharpest : Math.max(quick * sharp, 0.7);
+  if (!force && Math.abs(next - ratio) < 0.01) return;
+  ratio = next;
+  // In a frame of its own: this is often called while the map is drawing.
+  cancelAnimationFrame(setSharp.frame);
+  setSharp.frame = requestAnimationFrame(() => {
+    setSharp.busy = true; // resizing the picture reports a move
+    map.setPixelRatio(ratio);
+    map.redraw();
+    setSharp.busy = false;
+  });
+}
+function rest() {
+  if (setSharp.busy) return;
+  if (resting) (resting = false), (frames = []), setSharp();
+  clearTimeout(restTimer);
+  restTimer = setTimeout(() => ((resting = true), setSharp()), 320);
+}
 function tune() {
   const now = performance.now(), gap = now - lastFrame;
   lastFrame = now;
-  if (gap > 200 || document.hidden) return void (frames = []); // paused, not slow
+  if (resting || gap > 200 || document.hidden) return void (frames = []); // paused, not slow
   frames.push(gap);
   if (frames.length < 45) return;
   const mid = frames.sort((a, b) => a - b)[22];
   frames = [];
-  const next = mid > 27 ? Math.max(sharpest > 1 ? 0.55 : 0.72, sharp - 0.14) : mid < 17.5 ? Math.min(1, sharp + 0.07) : sharp;
+  const next = mid > 27 ? Math.max(0.55, sharp - 0.14) : mid < 17.5 ? Math.min(1, sharp + 0.07) : sharp;
   if (next === sharp || (next > sharp && now < tune.wait)) return;
   if (next < sharp) tune.wait = now + 20000; // do not go straight back up
   sharp = next;
-  map.setPixelRatio(sharpest * sharp);
+  setSharp();
+}
+// Pinching or Ctrl + wheel zooms the map, never the page: a stretched page
+// would only show the same picture in bigger blocks.
+function zoomMap(e) {
+  if (!e.ctrlKey && !e.target.closest?.("#signs")) return;
+  e.preventDefault();
+  if (mode !== "map" || e.target.id === "look") return;
+  const r = $("map").getBoundingClientRect();
+  map.jumpTo({ zoom: map.getZoom() - e.deltaY * (e.ctrlKey ? 0.01 : 0.0025), around: map.unproject([e.clientX - r.left, e.clientY - r.top]) });
 }
 
 // ---------------------------------------------------- readouts and mini map
@@ -717,7 +757,6 @@ const ACT = {
   evening: (b) => ((night = toggle(b)), light()),
   satellite: (b) => ((photo = toggle(b)), ground()),
   signs: (b) => (($("signs").hidden = !toggle(b)), placeSigns()),
-  life: (b) => ((town.life = toggle(b)), map.triggerRepaint()),
   live: (b) => {
     live = toggle(b);
     if (!live) night = false;
@@ -774,4 +813,4 @@ function restore() {
   if (m === "map") map.jumpTo({ center: [x, y], bearing, pitch: Math.min(85, Math.max(0, pitch)), zoom: last });
   else if (m === "walk" || m === "fly") go(m, { exact: true, x, y, bearing, pitch: Math.min(85, Math.max(25, pitch)), alt: Math.min(900, Math.max(6, last)) });
 }
-addEventListener("resize", () => map && moved());
+addEventListener("resize", () => map && (measure(), rest(), moved()));

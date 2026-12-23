@@ -36,7 +36,7 @@ export function theme({ night, photo, eye, fly }) {
     "road-minor": road ? { show: true, "line-color": road.minor, "line-opacity": fade(road.dim) } : { show: false },
     "road-major": road ? { show: true, "line-color": road.big, "line-opacity": fade(Math.min(1, road.dim * 1.6)) } : { show: false },
     "road-dash": { show: false },
-    "layer-route-line": { show: names }, // the town layer paints it on the street
+    "layer-route-line": { show: names, "line-opacity": ["interpolate", ["linear"], ["zoom"], 17, 0.85, 18.4, 0] }, // close up it would cut through houses; at street level the town layer paints it
     "rail-bed": { show: drawn || eye },
     rail: { show: drawn || eye },
     "road-name": { show: names, ...words },

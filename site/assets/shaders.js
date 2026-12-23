@@ -78,12 +78,12 @@ void main(){
     if(px>1.15&&u_night<.01&&!stone){ vec3 r=lits(wall*.86,n,ao,1.); if(u_photo<.5) r=mix(r,wall*.93*mix(.86,1.,abs(n.y)),.6); o=vec4(haze(r,dist),1.); return; }
     float sh=shade(v_p,n);
     vec3 pl=texture(u_mat,vec3(vec2(v_s,z)*.23+seed*7.,0.)).rgb*2., pl2=texture(u_mat,vec3(vec2(v_s,z)*.071+seed*3.,6.)).rgb*2.;
-    float age=h1(seed*41.); c=wall*mix(vec3(1.),pl,(.30+.55*age)*u_photo)*mix(vec3(1.),pl2,.50*u_photo);
+    float age=h1(seed*41.); c=wall*mix(vec3(1.),pl,(.20+.36*age)*u_photo)*mix(vec3(1.),pl2,.30*u_photo);
     if(stone){ // dark hewn stone with brick dressings, as on the Jewett church
       vec2 b=vec2(v_s*1.9,z*2.6); b.x+=.5*mod(floor(b.y),2.); vec2 e=abs(fract(b)-.5); float m=smoothstep(.47,.40,max(e.x,e.y)); c=mix(vec3(.62,.58,.52),vec3(.17,.16,.16)*(.6+.9*h2(floor(b)))*mix(vec3(1.),pl,.8),m); }
-    float streak=vn(vec2(v_s*2.3+seed*50.,z*.12)); c*=1.-(.08+.34*age)*smoothstep(.5,.95,streak)*smoothstep(0.,H,z);
-    c*=1.-(.12+.42*age)*u_photo*smoothstep(1.5,-.4,H-z)*smoothstep(.2,.8,vn(vec2(v_s*1.9+seed*9.,z*.5))); // black mould under the parapet
-    c=mix(c,vec3(.47,.385,.30)*mix(vec3(1.),pl,.6),(.30+.45*age)*u_photo*smoothstep(.95,.0,z-.55*vn(vec2(v_s*1.3,seed*40.)))); // splashed mud
+    float streak=vn(vec2(v_s*2.3+seed*50.,z*.12)); c*=1.-(.05+.20*age)*smoothstep(.5,.95,streak)*smoothstep(0.,H,z);
+    c*=1.-(.06+.26*age)*u_photo*smoothstep(1.5,-.4,H-z)*smoothstep(.2,.8,vn(vec2(v_s*1.9+seed*9.,z*.5))); // black mould under the parapet
+    c=mix(c,vec3(.47,.385,.30)*mix(vec3(1.),pl,.6),(.18+.28*age)*u_photo*smoothstep(.95,.0,z-.55*vn(vec2(v_s*1.3,seed*40.)))); // splashed mud
     if(back||z>H){ c*=back?.80:1.; o=vec4(haze(lits(c,n,1.,sh),dist),1.); return; }
     if(shed){ // godown: piers, vents under the eaves, sheet over block walls
       float q=abs(fract(v_s/4.6)-.5)*4.6, fd=smoothstep(1.,.2,px), sheet=step(.45,h1(seed*19.))*smoothstep(-px,px,z-2.7);
@@ -109,17 +109,14 @@ void main(){
         float w=shop?min(1.45,st*.5-.14):.52, t=min(shop?2.6:2.1,fh-.35), dep=shop?.35:.14;
         vec2 q=vec2(fx,fz)-vt*dep; float m=box(vec2(abs(fx)-w,max(.05-fz,fz-t)),px), in_=box(vec2(abs(q.x)-w,q.y-t),px);
         vec3 s; float open=step(.42,rnd);
-        if(shop&&open>.5){ // open shop: shelves and goods in the dark
-          vec2 g=q-vt*1.6; float shelf=smoothstep(.05,.0,abs(fract(g.y/.42)-.5)-.44), hue=h1(floor(g.x*5.)+floor(g.y/.42)*13.+rnd*99.);
-          vec3 goods=hue<.2?vec3(.75,.22,.15):hue<.4?vec3(.85,.65,.2):hue<.6?vec3(.25,.45,.7):hue<.8?vec3(.8,.8,.75):vec3(.3,.55,.3);
-          s=mix(vec3(.13,.10,.08),goods*.42,shelf*.75*near)*(.55+.5*fz/t); glow+=m*in_*vec3(1.,.82,.55)*(.35+.6*shelf*hue);
+        if(shop&&open>.5){ // an open front: only the dark of the room, what is sold inside is not known
+          s=vec3(.14,.12,.10)*(.6+.6*fz/t); glow+=m*in_*vec3(1.,.82,.55)*.35;
         } else if(shop){ vec3 pc=rnd<.12?vec3(.22,.42,.62):rnd<.24?vec3(.62,.63,.62):rnd<.34?vec3(.20,.45,.36):vec3(.55,.24,.19);
           s=pc*texture(u_mat,vec3(vec2(v_s*.5,fz*.62),7.)).rgb*2.; }
         else { s=vec3(.34,.20,.12)*(.8+.3*step(.06,abs(q.x))*step(.05,abs(fract(q.y*1.05)-.5))); if(h1(rnd*7.)>.5) s=vec3(.24,.33,.42)*(.7+.4*step(.07,abs(fract(q.x*7.)-.5))); }
         s=mix(c*.55,s,in_); det=mix(det,s*mix(.55,1.,smoothstep(t,t-.5,fz)),m);
-        if(shop){ float b=box(vec2(abs(fx)-(st*.5-.05),max(t+.10-fz,fz-min(t+.80,fh-.04))),px); float k=h1(rnd*77.);
-          vec3 sg=k<.25?vec3(.72,.13,.11):k<.45?vec3(.92,.72,.14):k<.7?vec3(.10,.24,.50):k<.85?vec3(.88,.88,.85):vec3(.08,.38,.24);
-          det=mix(det,sg*(.82+.18*pl.g),b); glow+=b*sg*.5; }
+        if(shop){ float b=box(vec2(abs(fx)-(st*.5-.05),max(t+.10-fz,fz-min(t+.42,fh-.04))),px); det=mix(det,trim*1.04,b); // plain lintel; real names hang on their own boards
+        }
       } else if(fh>2.3&&st>1.7&&(glassy||rnd>(front?.06:.40))){
         float w=glassy?st*.5-.06:h1(rnd*3.)<.25?.42:min(.70,st*.5-.35), lo=glassy?.25:w<.5?1.25:.92, hi=glassy?fh-.18:min(2.2,fh-.42), dep=glassy?.05:.17;
         float m=box(vec2(abs(fx)-w,max(lo-fz,fz-hi)),px);
@@ -297,7 +294,7 @@ void main(){
   vec3 r=mix(c*(.80+.42*max(u_sun.z,0.)),c*vec3(.50,.43,.44),u_night)*ao; o=vec4(haze(r,dist)*a,a);
 }`;
 
-// Detailed meshes: campus, vehicles, people, poles. Instanced when a_i / a_j are.
+// Detailed meshes: campus, poles and roofs. Instanced when a_i / a_j are.
 export const PROP_VS = `#version 300 es
 uniform mat4 u_m; uniform vec3 u_shadow; uniform float u_time;
 in vec3 a_pos; in vec4 a_nm; in vec4 a_col; in vec4 a_i; in vec4 a_j; uniform float u_abs;${RELIEF}
@@ -307,7 +304,7 @@ void main(){
   if(m>9.5&&m<11.5) p.x+=sin(u_time*6.5+ph+(m-10.)*3.1416)*.34*max(0.,.86-abs(p.z-.0))*step(p.z,.9);
   if(m>10.5&&m<11.5&&p.z>.9) p.x+=0.;
   if(m>12.5&&m<13.5) p.xy+=vec2(sin(u_time*1.3+ph+p.x),cos(u_time*1.1+ph+p.y))*.05*length(p.xy);
-  if(m>13.5) p.y+=(sin(p.x*2.2-u_time*5.)+.4*sin(p.x*4.1-u_time*7.3))*.11;
+  if(m>13.5&&m<14.5) p.y+=(sin(p.x*2.2-u_time*5.)+.4*sin(p.x*4.1-u_time*7.3))*.11;
   p*=a_j.w; float c=cos(a_i.w), s=sin(a_i.w); mat2 R=mat2(c,s,-s,c);
   v_l=a_pos; p.xy=R*p.xy; v_n=vec3(R*a_nm.xy,a_nm.z)/127.; v_h=u_abs>.5?9.:p.z; float g0=u_abs>.5?0.:ground(a_i.xy); p+=a_i.xyz; p.z+=g0; v_p=p; v_m=m;
   v_c=a_col.a<.01?vec4(a_col.rgb*a_j.rgb,1.):vec4(a_col.rgb,a_col.a);
@@ -315,7 +312,7 @@ void main(){
   gl_Position=u_m*vec4(p,1.);
 }`;
 export const PROP_FS = `#version 300 es
-precision highp float; in vec3 v_p, v_n, v_l; in vec4 v_c; in float v_h; flat in float v_m; out vec4 o; uniform float u_photo;
+precision highp float; in vec3 v_p, v_n, v_l; in vec4 v_c; in float v_h; flat in float v_m; out vec4 o; uniform float u_photo; uniform mediump sampler2DArray u_fac;
 ${NOISE}${LIGHT}
 void main(){
   vec3 n=normalize(v_n), view=u_eye-v_p; float d=length(view); view/=d; if(dot(n,view)<0.) n=-n;
@@ -328,6 +325,10 @@ void main(){
   if(v_m==4.||v_m==7.){ float l=v_m==4.?0.:6.; c*=mix(vec3(1.),mat3d(v_p,n,l,.21),.22*k)*mix(vec3(1.),mat3d(v_p,n,6.,.05),.10);
     c*=1.-.09*smoothstep(.55,.95,vn(vec2(dot(v_p.xy,vec2(1.7,2.1)),v_p.z*.16)))*(1.-abs(n.z)); }
   if(v_m==8.) c*=mat3d(v_p.yxz,n,7.,.5);
+  if(v_m==15.) c=texture(u_fac,vec3(v_c.r*255.,-v_c.g*255.,floor(v_c.b*255.+.5))).rgb*mix(.94,1.02,vn(v_p.xy*.4+v_p.z*.7)); // arches drawn once, seen from afar
+  if(v_m==16.){ vec2 b=mat2(.98,.19,-.19,.98)*v_p.xy*vec2(4.,8.); b.x+=.5*mod(floor(b.y),2.); vec2 e=abs(fract(b)-.5); float w=max(fwidth(b.x),fwidth(b.y)), j=smoothstep(.44,.49,max(e.x,e.y)); c*=mix(mix(1.,.72+.5*h2(floor(b)),smoothstep(1.2,.3,w)),.62,j*smoothstep(.6,.1,w)); c*=.86+.28*vn(v_p.xy*.35); c*=mix(vec3(1.),texture(u_mat,vec3(v_p.xy*.3,3.)).rgb*2.,.45*k); }
+  if(v_m==18.){ c*=mix(vec3(1.),texture(u_mat,vec3(v_p.xy*.31,1.)).rgb*2.,.8)*mix(vec3(1.),texture(u_mat,vec3(mat2(.8,.6,-.6,.8)*v_p.xy*.13,2.)).rgb*2.,.6); c=mix(c,c*vec3(1.28,1.18,1.04),smoothstep(.45,.8,vn(v_p.xy*.16))*.7); }
+  if(v_m==17.){ c*=mix(vec3(1.),texture(u_mat,vec3(v_p.xy*.09,6.)).rgb*2.,.8)*mix(vec3(1.),texture(u_mat,vec3(v_p.xy*.21,0.)).rgb*2.,.5); c*=1.-.30*smoothstep(.45,.75,vn(v_p.xy*.23))-.16*smoothstep(.6,.8,vn(v_p.xy*.9)); }
   float sh=shade(v_p,n);
   vec3 r=lits(c,n,ao*mix(1.,.72,step(n.z,-.5)),sh);
   if(v_m==1.||v_m==2.||v_m==5.){
@@ -350,14 +351,15 @@ out vec3 v_n, v_p; out vec2 v_q; flat out vec3 v_c;
 float h1(float n){ return fract(sin(n)*43758.5453); }
 void main(){
   float h=a_t.z, sd=a_t.w, a=sd*6.283; mat2 R=mat2(cos(a),sin(a),-sin(a),cos(a)); float r=(h<2.2?h*.62:min(.8+.30*h,4.9))*(.85+.35*h1(sd*31.));
-  float bump=.66+.52*h1(floor(a_v.x*1.7)*3.+floor(a_v.y*1.7)*7.+floor(a_v.z*1.8)*11.+sd*50.);
-  vec3 u=a_v*bump; u.xy=R*u.xy; u.z=max(u.z,-.80+.25*h1(a_k.z*19.+sd)); u.xy+=.22*vec2(sin(sd*60.),cos(sd*47.))*u.z; vec3 q=vec3(u.xy*r,h*.62+u.z*h*.40);
-  vec3 nn=normalize(vec3(u.xy,u.z*.9+.25)), t=normalize(cross(nn,vec3(sin(a_k.z*40.),cos(a_k.z*57.),.6))), b=cross(nn,t); nn=normalize(nn+t*(h1(a_k.z*9.)-.5)*.9);
+  // several leafy heads around a tall one, as neem, rain and mango trees grow
+  float L=floor(h1(a_k.z*23.+3.)*7.), e=L*1.0472+sd*21.+h1(L*5.+sd)*.7; vec3 c=L<1.?vec3(.12*sin(sd*60.),.12*cos(sd*47.),.52):vec3(vec2(cos(e),sin(e))*(.50+.16*h1(L+sd*3.)),-.30+.55*h1(L*7.+sd*9.));
+  float lr=(L<1.?.56:.40+.16*h1(L*3.+sd*17.))*(.86+.28*h1(a_k.z*5.)); vec3 u=c+a_v*vec3(lr,lr,lr*.82); u.xy=R*u.xy; vec3 q=vec3(u.xy*r,h*.62+u.z*h*.40);
+  vec3 av=vec3(R*a_v.xy,a_v.z), nn=normalize(av+vec3(u.xy,u.z)*.35+vec3(0.,0.,.2)), t=normalize(cross(nn,vec3(sin(a_k.z*40.),cos(a_k.z*57.),.6))), b=cross(nn,t); nn=normalize(nn+t*(h1(a_k.z*9.)-.5)*.9);
   float s=(.30+.22*h1(a_k.z*77.))*(h<2.2?r*1.5:max(r,1.3)*.92); q+=(t*a_k.x+b*a_k.y)*s; q.xy+=.03*sin(u_time*1.6+q.x*2.+sd*30.);
-  v_n=normalize(vec3(u.xy,u.z*.8+.35)); v_q=a_k.xy*.5+.5; float g0=ground(a_t.xy); vec3 p=vec3(a_t.xy,g0)+q; v_p=p;
+  v_n=normalize(av*.8+vec3(u.xy,u.z*.8+.35)); v_q=a_k.xy*.5+.5; float g0=ground(a_t.xy); vec3 p=vec3(a_t.xy,g0)+q; v_p=p;
   vec3 g=mix(vec3(.14,.21,.08),vec3(.29,.34,.13),h1(sd*77.)); if(h1(sd*13.)>.9) g=vec3(.36,.36,.17);
   if(u_photo>.5) g=mix(g,textureLod(u_tex,a_t.xy/u_size,max(u_lod-1.,0.)).rgb*vec3(.95,1.12,.80),.28); else g=mix(g,vec3(.52,.68,.42),.5);
-  v_c=g*(.60+.55*smoothstep(-.7,.9,u.z))*(.8+.4*h1(a_k.z*131.));
+  v_c=g*(.58+.42*smoothstep(-.7,.9,u.z)+.30*smoothstep(-.5,.8,a_v.z))*(.8+.4*h1(a_k.z*131.));
   if(u_shadow.z>0.) p=g0>.3?vec3(0.):vec3(p.xy+u_shadow.xy*p.z,0.);
   gl_Position=u_m*vec4(p,1.);
 }`;

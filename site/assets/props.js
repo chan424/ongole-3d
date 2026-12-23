@@ -1,28 +1,7 @@
-// Street life, modelled in code: x is forward, z is up, metres.
+// Poles, palms and roof pieces, modelled in code: z is up, metres.
 import { Geo, MAT } from "./geo.js";
 
-const TINT = [1, 1, 1, 0]; // takes the colour given with each instance
-const BLACK = [0.06, 0.06, 0.07], GLASS = [0.07, 0.09, 0.1], SKIN = [0.42, 0.27, 0.18], HAIR = [0.05, 0.04, 0.04];
-/** Rounded rectangle across the body at x. */
-const ring = (x, w, z0, z1, r = 0.12) => {
-  const p = [], c = Math.min(r, w * 0.9, (z1 - z0) * 0.49);
-  for (const [sy, sz, a0] of [[1, -1, -90], [1, 1, 0], [-1, 1, 90], [-1, -1, 180]])
-    for (const a of [0, 45, 90]) {
-      const t = ((a0 + a) * Math.PI) / 180;
-      p.push([x, sy * (w - c) + Math.cos(t) * c, (sz < 0 ? z0 + c : z1 - c) + Math.sin(t) * c]);
-    }
-  return p;
-};
-/** Skin over a row of sections, closed at both ends. */
-const body = (g, st, col, m) => {
-  g.loft(st.map((s) => ring(...s)), col, m);
-  for (const [s, d] of [[st[0], -1], [st[st.length - 1], 1]]) {
-    const r = ring(...s), n0 = g.n;
-    for (const p of r) g.v(...p, d, 0, 0, col, m);
-    for (let i = 1; i + 1 < r.length; i++) g.i.push(n0, n0 + i, n0 + i + 1);
-  }
-};
-const tube = (g, a, b, r, col, m = 0, r2 = r) => {
+export const tube = (g, a, b, r, col, m = 0, r2 = r) => {
   const d = b.map((v, i) => v - a[i]), l = Math.hypot(...d) || 1, u = d.map((v) => v / l);
   const s = Math.abs(u[2]) > 0.9 ? [1, 0, 0] : [0, 0, 1];
   let e = [u[1] * s[2] - u[2] * s[1], u[2] * s[0] - u[0] * s[2], u[0] * s[1] - u[1] * s[0]];
@@ -31,136 +10,8 @@ const tube = (g, a, b, r, col, m = 0, r2 = r) => {
   const f = [u[1] * e[2] - u[2] * e[1], u[2] * e[0] - u[0] * e[2], u[0] * e[1] - u[1] * e[0]];
   g.loft([[a, r], [b, r2]].map(([p, q]) => Array.from({ length: 7 }, (_, i) => p.map((v, k) => v + (e[k] * Math.cos(i * 0.8976) + f[k] * Math.sin(i * 0.8976)) * q))), col, m);
 };
-const ball = (g, x, y, z, r, col, m = 0, k = 1) => g.lathe(x, y, z, Array.from({ length: 7 }, (_, i) => [Math.max(0.001, Math.sin((i / 6) * Math.PI)) * r, -Math.cos((i / 6) * Math.PI) * r * k]), 10, col, m);
+export const ball = (g, x, y, z, r, col, m = 0, k = 1) => g.lathe(x, y, z, Array.from({ length: 7 }, (_, i) => [Math.max(0.001, Math.sin((i / 6) * Math.PI)) * r, -Math.cos((i / 6) * Math.PI) * r * k]), 10, col, m);
 
-/** Someone seated: hips at x, z. */
-function rider(g, x, y, z, shirt, helmet) {
-  body(g, [[x - 0.15, 0.17, z, z + 0.5, 0.1], [x - 0.02, 0.21, z - 0.04, z + 0.58, 0.12], [x + 0.12, 0.17, z, z + 0.5, 0.1]].map(([a, b, c, d, e]) => [a, b, c, d, e]), shirt, 0);
-  ball(g, x + 0.05, y, z + 0.74, 0.125, helmet ?? SKIN, helmet ? MAT.gloss : 0, 1.15);
-  if (!helmet) ball(g, x + 0.02, y, z + 0.79, 0.127, HAIR);
-  for (const s of [-1, 1]) {
-    tube(g, [x + 0.02, y + s * 0.2, z + 0.48], [x + 0.24, y + s * 0.24, z + 0.26], 0.05, shirt);
-    tube(g, [x + 0.24, y + s * 0.24, z + 0.26], [x + 0.5, y + s * 0.24, z + 0.32], 0.04, SKIN);
-    tube(g, [x, y + s * 0.11, z + 0.05], [x + 0.4, y + s * 0.17, z + 0.02], 0.08, [0.13, 0.15, 0.22]);
-    tube(g, [x + 0.4, y + s * 0.17, z + 0.02], [x + 0.3, y + s * 0.17, z - 0.4], 0.06, [0.13, 0.15, 0.22]);
-  }
-}
-function lights(g, x0, x1, w, z) {
-  for (const s of [-1, 1]) {
-    g.box(x1 - 0.04, x1 + 0.02, s * w - 0.13, s * w + 0.13, z - 0.06, z + 0.07, [1, 0.98, 0.9], MAT.lamp, "");
-    g.box(x0 - 0.02, x0 + 0.04, s * w - 0.1, s * w + 0.1, z - 0.02, z + 0.14, [0.75, 0.05, 0.04], MAT.lamp, "");
-  }
-}
-function car(suv) {
-  const g = new Geo(3000), k = suv ? 0.16 : 0;
-  body(g, [[-1.95, 0.6, 0.42, 0.78 + k], [-1.88, 0.77, 0.3, 0.94 + k], [-1.35, 0.84, 0.24, 1.0 + k], [-0.3, 0.86, 0.22, 1.0 + k], [0.75, 0.86, 0.22, 0.97 + k], [1.35, 0.82, 0.24, 0.9 + k], [1.78, 0.76, 0.28, 0.78 + k], [1.96, 0.6, 0.36, 0.64 + k]], TINT, MAT.gloss);
-  const h = k * 1.4;
-  body(g, [[suv ? -1.86 : -1.62, 0.66, 0.92 + k, 1.0 + k], [suv ? -1.7 : -1.22, 0.7, 0.9 + k, 1.4 + h], [-0.4, 0.73, 0.9 + k, 1.5 + h], [0.35, 0.71, 0.9 + k, 1.46 + h], [1.08, 0.68, 0.88 + k, 0.97 + k]], GLASS, MAT.glass);
-  body(g, [[suv ? -1.72 : -1.24, 0.58, 1.39 + h, 1.43 + h, 0.03], [-0.4, 0.64, 1.47 + h, 1.545 + h, 0.05], [0.36, 0.6, 1.43 + h, 1.49 + h, 0.04]], TINT, MAT.gloss);
-  for (const s of [-1, 1]) {
-    for (const [x0, x1, z0, z1] of [[-0.42, -0.36, 0.98, 1.5], [1.02, 0.34, 0.95, 1.46], [suv ? -1.86 : -1.58, suv ? -1.72 : -1.2, 0.98, 1.4]]) tube(g, [x0, s * 0.745, z0 + k], [x1, s * 0.66, z1 + h], 0.035, TINT, MAT.gloss);
-    g.box(0.72, 0.9, s * 0.95 - 0.08, s * 0.95 + 0.08, 0.98 + k, 1.12 + k, TINT, MAT.gloss, "");
-    for (const x of [-1.22, 1.24]) g.wheel(x, s * 0.76, 0.31 + k * 0.4, 0.2);
-  }
-  g.box(1.93, 1.98, -0.45, 0.45, 0.42 + k, 0.56 + k, BLACK, 0, "");
-  g.box(-1.99, -1.94, -0.24, 0.24, 0.52, 0.63, [0.95, 0.95, 0.92], 0, "");
-  lights(g, -1.93, 1.9, 0.62, 0.68 + k);
-  return g;
-}
-function auto() {
-  const g = new Geo(3500), Y = [0.93, 0.7, 0.08], K = [0.08, 0.08, 0.09];
-  body(g, [[-1.3, 0.5, 0.34, 0.72], [-1.22, 0.62, 0.28, 0.86], [-0.6, 0.65, 0.26, 0.86], [-0.3, 0.65, 0.26, 0.42, 0.06], [0.45, 0.62, 0.26, 0.4, 0.05], [0.62, 0.56, 0.26, 0.84], [0.95, 0.38, 0.3, 0.86], [1.18, 0.2, 0.38, 0.74]], Y, MAT.gloss);
-  // canopy, open at the sides
-  const bow = (x, w, z0, z1) => Array.from({ length: 11 }, (_, i) => { const t = (i / 10) * Math.PI; return [x, Math.cos(t) * w, z0 + Math.pow(Math.sin(t), 0.45) * (z1 - z0)]; });
-  g.loft([bow(-1.28, 0.6, 0.8, 1.5), bow(-1.1, 0.64, 0.84, 1.68), bow(-0.62, 0.65, 0.86, 1.72)], K, MAT.matte, false);
-  g.loft([bow(-0.62, 0.65, 1.36, 1.72), bow(0.2, 0.63, 1.38, 1.72), bow(0.62, 0.58, 1.36, 1.64)], K, MAT.matte, false);
-  g.loft([bow(-1.29, 0.61, 0.8, 1.52).map((p) => [p[0], p[1], Math.min(p[2], 1.0)]), bow(-0.6, 0.66, 0.8, 1.52).map((p) => [p[0], p[1], Math.min(p[2], 1.0)])], Y, MAT.gloss, false);
-  g.quad([0.92, -0.46, 0.86], [0.92, 0.46, 0.86], [0.66, 0.52, 1.52], [0.66, -0.52, 1.52], [0.9, 0, 0.35], [0.12, 0.15, 0.16], MAT.glass);
-  for (const s of [-1, 1]) tube(g, [0.92, s * 0.47, 0.84], [0.64, s * 0.55, 1.5], 0.025, K), tube(g, [-0.55, s * 0.62, 0.8], [-0.55, s * 0.62, 1.45], 0.025, K), g.wheel(-0.82, s * 0.56, 0.22, 0.12);
-  g.box(-1.0, -0.42, -0.55, 0.55, 0.5, 0.62, [0.25, 0.1, 0.09], 0, ""), g.box(-1.1, -0.95, -0.55, 0.55, 0.6, 1.1, [0.25, 0.1, 0.09], 0, "");
-  g.wheel(1.02, 0, 0.21, 0.11);
-  rider(g, 0.12, 0, 0.62, [0.55, 0.45, 0.3]);
-  rider(g, -0.72, 0.22, 0.64, TINT);
-  g.box(1.16, 1.21, -0.08, 0.08, 0.58, 0.72, [1, 0.96, 0.85], MAT.lamp, "");
-  for (const s of [-1, 1]) g.box(-1.33, -1.28, s * 0.5 - 0.06, s * 0.5 + 0.06, 0.62, 0.72, [0.8, 0.06, 0.05], MAT.lamp, "");
-  return g;
-}
-function bike(two) {
-  const g = new Geo(2500), M = [0.55, 0.56, 0.58];
-  g.wheel(-0.62, 0, 0.29, 0.09), g.wheel(0.64, 0, 0.29, 0.08);
-  body(g, [[-0.1, 0.09, 0.62, 0.8, 0.05], [0.08, 0.13, 0.6, 0.86, 0.08], [0.32, 0.1, 0.66, 0.84, 0.06]], TINT, MAT.gloss);
-  body(g, [[-0.75, 0.1, 0.72, 0.8, 0.03], [-0.4, 0.13, 0.68, 0.79, 0.04], [0.0, 0.11, 0.7, 0.79, 0.04]], BLACK, 0);
-  body(g, [[-0.72, 0.07, 0.5, 0.7, 0.03], [-0.2, 0.1, 0.46, 0.68, 0.04]], TINT, MAT.gloss);
-  g.box(-0.18, 0.2, -0.12, 0.12, 0.26, 0.6, [0.2, 0.2, 0.21], MAT.metal, "");
-  for (const s of [-1, 1]) tube(g, [0.64, s * 0.07, 0.29], [0.4, s * 0.07, 0.92], 0.022, M, MAT.metal), tube(g, [0.4, 0, 0.98], [0.3, s * 0.34, 1.02], 0.016, M, MAT.metal), tube(g, [-0.62, s * 0.08, 0.29], [-0.1, s * 0.08, 0.4], 0.018, M, MAT.metal);
-  tube(g, [0.1, 0.13, 0.3], [-0.75, 0.15, 0.36], 0.035, M, MAT.metal);
-  g.box(0.5, 0.56, -0.08, 0.08, 0.82, 0.97, [1, 0.97, 0.88], MAT.lamp, "");
-  g.box(-0.8, -0.76, -0.06, 0.06, 0.7, 0.77, [0.8, 0.06, 0.05], MAT.lamp, "");
-  rider(g, -0.12, 0, 0.82, [0.82, 0.82, 0.8], two ? undefined : [0.1, 0.1, 0.12]);
-  if (two) rider(g, -0.5, 0, 0.86, [0.72, 0.2, 0.34]);
-  return g;
-}
-function bus() {
-  const g = new Geo(3000), W = [0.93, 0.92, 0.88];
-  body(g, [[-5.1, 1.1, 0.55, 2.9, 0.25], [-5.0, 1.22, 0.45, 3.02, 0.22], [4.6, 1.22, 0.45, 3.02, 0.22], [5.0, 1.16, 0.45, 2.9, 0.25], [5.1, 1.05, 0.55, 2.7, 0.25]], TINT, MAT.gloss);
-  for (const s of [-1, 1]) {
-    const y = s * 1.235;
-    g.quad([-4.9, y, 1.2], [4.5, y, 1.2], [4.5, y, 1.42], [-4.9, y, 1.42], [0, s, 0], W, MAT.gloss);
-    g.quad([-4.9, y, 0.7], [4.5, y, 0.7], [4.5, y, 0.82], [-4.9, y, 0.82], [0, s, 0], W, MAT.gloss);
-    for (let i = 0; i < 9; i++) g.quad([-4.75 + i, y, 1.62], [-3.87 + i, y, 1.62], [-3.87 + i, y, 2.5], [-4.75 + i, y, 2.5], [0, s, 0], GLASS, MAT.glass);
-    for (const x of [-3.1, 3.2]) g.wheel(x, s * 1.08, 0.5, 0.3);
-    g.box(4.6, 4.75, s * 1.42 - 0.1, s * 1.42 + 0.1, 1.7, 2.2, BLACK, 0, "");
-  }
-  g.quad([5.13, -1.02, 1.35], [5.13, 1.02, 1.35], [5.08, 1.0, 2.45], [5.08, -1.0, 2.45], [1, 0, 0.05], GLASS, MAT.glass);
-  g.quad([5.12, -0.8, 2.5], [5.12, 0.8, 2.5], [5.06, 0.8, 2.76], [5.06, -0.8, 2.76], [1, 0, 0.1], [0.95, 0.75, 0.2], MAT.lamp);
-  g.quad([-5.13, -0.9, 1.5], [-5.13, 0.9, 1.5], [-5.1, 0.9, 2.4], [-5.1, -0.9, 2.4], [-1, 0, 0], GLASS, MAT.glass);
-  lights(g, -5.12, 5.12, 0.85, 0.85);
-  return g;
-}
-function lorry() {
-  const g = new Geo(3000), O = [0.86, 0.42, 0.1];
-  body(g, [[1.9, 1.0, 0.7, 2.6, 0.12], [2.0, 1.1, 0.6, 2.72, 0.14], [3.5, 1.1, 0.6, 2.7, 0.14], [3.75, 1.02, 0.65, 2.4, 0.14]], O, MAT.gloss);
-  g.quad([3.79, -0.92, 1.6], [3.79, 0.92, 1.6], [3.7, 0.9, 2.36], [3.7, -0.9, 2.36], [1, 0, 0.1], GLASS, MAT.glass);
-  g.box(-3.9, 1.75, -1.2, 1.2, 0.95, 1.12, [0.25, 0.2, 0.17], 0, "");
-  g.box(-3.9, 1.75, -1.2, 1.2, 1.12, 2.5, TINT, MAT.gloss, "zZ");
-  for (let i = 0; i < 8; i++) for (const s of [-1, 1]) g.box(-3.85 + i * 0.78, -3.76 + i * 0.78, s * 1.23 - 0.04, s * 1.23 + 0.04, 1.0, 2.55, [0.8, 0.72, 0.3], 0, "");
-  body(g, [[-3.7, 1.0, 2.2, 2.6, 0.2], [-1, 1.1, 2.2, 2.95, 0.3], [1.5, 1.0, 2.2, 2.6, 0.2]], [0.45, 0.42, 0.33], 0);
-  for (const s of [-1, 1]) for (const x of [-2.9, -1.8, 2.8]) g.wheel(x, s * 0.98, 0.48, 0.3), g.quad([2.3, s * 1.115, 1.6], [3.3, s * 1.115, 1.6], [3.25, s * 1.115, 2.35], [2.3, s * 1.115, 2.35], [0, s, 0], GLASS, MAT.glass);
-  lights(g, -3.92, 3.78, 0.85, 0.95);
-  return g;
-}
-function person(sari) {
-  const g = new Geo(1200);
-  for (const s of [-1, 1]) {
-    tube(g, [0, s * 0.09, 0.86], [0.01, s * 0.09, 0.06], sari ? 0.05 : 0.075, sari ? SKIN : [0.16, 0.18, 0.25], s < 0 ? MAT.legA : MAT.legB, 0.055);
-    body(g, [[-0.06, 0.035, 0, 0.06, 0.02], [0.14, 0.03, 0, 0.05, 0.02]].map(([x, w, a, b, r]) => [x, w, a, b, r]), [0.12, 0.08, 0.06], s < 0 ? MAT.legA : MAT.legB);
-  }
-  if (sari) g.lathe(0, 0, 0.1, [[0.25, 0], [0.2, 0.45], [0.17, 0.8], [0.15, 0.95]], 10, TINT, MAT.cloth, 0.05);
-  const up = [[-0.1, 0.12, 0.86, 1.36, 0.08], [0, 0.185, 0.84, 1.44, 0.12], [0.1, 0.13, 0.86, 1.36, 0.08]];
-  body(g, up, TINT, MAT.cloth);
-  for (const s of [-1, 1]) tube(g, [0, s * 0.21, 1.36], [0.04, s * 0.25, 1.08], 0.045, TINT, 0, 0.04), tube(g, [0.04, s * 0.25, 1.08], [0.14, s * 0.22, 0.86], 0.034, SKIN);
-  tube(g, [0, 0, 1.4], [0.01, 0, 1.52], 0.05, SKIN);
-  ball(g, 0.02, 0, 1.6, 0.095, SKIN, 0, 1.2);
-  ball(g, -0.015, 0, 1.635, 0.1, HAIR, 0, 1.05);
-  if (sari) tube(g, [-0.09, 0, 1.58], [-0.13, 0, 1.12], 0.045, HAIR, 0, 0.02), g.quad([-0.11, 0.06, 1.42], [-0.11, 0.19, 1.42], [-0.16, 0.2, 0.7], [-0.16, 0.04, 0.7], [-1, 0, 0], TINT, MAT.cloth);
-  return g;
-}
-/** The Ongole breed: white, with a tall hump and a long dewlap. */
-function bull() {
-  const g = new Geo(2000), W = [0.88, 0.86, 0.82], D = [0.6, 0.57, 0.53];
-  body(g, [[-1.0, 0.1, 0.95, 1.2, 0.09], [-0.92, 0.26, 0.72, 1.36, 0.22], [-0.5, 0.31, 0.62, 1.4, 0.26], [0.0, 0.33, 0.58, 1.38, 0.28], [0.4, 0.31, 0.56, 1.44, 0.26], [0.72, 0.22, 0.62, 1.42, 0.2], [0.98, 0.14, 0.82, 1.5, 0.13], [1.2, 0.1, 1.08, 1.58, 0.1]], W, 0);
-  ball(g, 0.42, 0, 1.46, 0.23, D, 0, 1.15);
-  body(g, [[1.12, 0.1, 1.3, 1.62, 0.09], [1.3, 0.12, 1.26, 1.66, 0.1], [1.52, 0.08, 1.14, 1.44, 0.07], [1.68, 0.07, 1.08, 1.28, 0.06]], W, 0);
-  body(g, [[1.66, 0.065, 1.08, 1.26, 0.05], [1.73, 0.05, 1.1, 1.22, 0.04]], [0.12, 0.11, 0.11], 0);
-  for (const s of [-1, 1]) {
-    tube(g, [1.24, s * 0.08, 1.62], [1.2, s * 0.16, 1.86], 0.03, [0.2, 0.18, 0.16], 0, 0.01);
-    tube(g, [1.2, s * 0.1, 1.54], [1.12, s * 0.34, 1.44], 0.05, D, 0, 0.02);
-    tube(g, [0.62, s * 0.16, 0.78], [0.64, s * 0.16, 0.02], 0.085, W, s < 0 ? MAT.legA : MAT.legB, 0.05);
-    tube(g, [-0.8, s * 0.17, 0.85], [-0.84, s * 0.17, 0.02], 0.1, W, s < 0 ? MAT.legB : MAT.legA, 0.05);
-  }
-  tube(g, [-1.0, 0, 1.2], [-1.08, 0, 0.62], 0.025, W, 0, 0.02), ball(g, -1.08, 0, 0.55, 0.05, HAIR, 0, 1.8);
-  return g;
-}
 function pole() {
   const g = new Geo(600), C = [0.62, 0.6, 0.56];
 
@@ -234,5 +85,5 @@ function church() {
   return g;
 }
 const guard = (g) => (g.i.some((i) => i >= g.n) ? new Geo() : g);
-export const PROPS = { car: () => car(false), suv: () => car(true), auto, bike: () => bike(false), pair: () => bike(true), bus, lorry, man: () => person(false), woman: () => person(true), bull, pole, palm, temple, mosque, church };
+export const PROPS = { pole, palm, temple, mosque, church };
 export const make = (name) => guard(PROPS[name]());

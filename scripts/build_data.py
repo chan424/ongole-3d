@@ -11,6 +11,7 @@ import numpy as np
 from rasterio.features import rasterize, shapes
 from rasterio.transform import from_origin
 from rasterio.warp import transform as warp
+import shapely
 from shapely.geometry import mapping, shape
 
 RAW = Path(sys.argv[1])
@@ -56,6 +57,29 @@ for g, cls, sub, name in rows:
             continue
         geoms.append(p)
         meta.append((cls, sub, name))
+
+# Overture leaves out many outlines in the crowded middle of town. Add those that
+# the combined Google and Microsoft set has, where no outline stands yet.
+more = [shapely.make_valid(shape(json.loads(g))) for g, in duckdb.connect().execute(
+    f"select g from '{(RAW / 'more_buildings.parquet').as_posix()}'").fetchall()]
+have = shapely.make_valid(np.array(geoms))
+i, j = shapely.STRtree(have).query(more, predicate="intersects")
+over = np.zeros(len(more))
+np.add.at(over, i, shapely.area(shapely.intersection(np.array(more)[i], have[j])))
+under = {}
+for a, b in zip(i, j):
+    under.setdefault(a, []).append(b)
+known = len(geoms)
+for k, p in enumerate(more):
+    if over[k] > 0.25 * p.area:
+        continue
+    if k in under:  # shave off the sliver that lies on a neighbour
+        p = p.difference(shapely.union_all(have[under[k]]))
+    p = max(getattr(p, "geoms", [p]), key=lambda q: q.area).simplify(0.000002)
+    if p.geom_type == "Polygon" and not p.is_empty:
+        geoms.append(p)
+        meta.append((None, None, None))
+print("outlines", known, "+", len(geoms) - known)
 
 flat = np.concatenate([np.asarray(p.exterior.coords)[:, :2] for p in geoms])
 ux, uy = map(np.asarray, warp("EPSG:4326", "EPSG:32644", flat[:, 0], flat[:, 1]))

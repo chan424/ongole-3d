@@ -14,7 +14,7 @@ SHA256 = "409b98f0d6c631683bc4348f6f64673cb79041ca5a1f2bab1a15b803f965f50c"
 PREFIX = "geolibre/static/app/"
 # Engines this viewer never starts: SQL, AI, Python, geoprocessing, Cesium.
 SKIP = re.compile(r"^(cesium/|pyodide/|whitebox-|assets/(duckdb-|geolibre-cli-|geolibre_wasm|ort-wasm).*\.wasm$)")
-IMAGERY = "https://wayback.maptiles.arcgis.com"
+IMAGERY = "https://wayback.maptiles.arcgis.com https://wayback-a.maptiles.arcgis.com https://wayback-b.maptiles.arcgis.com"
 TERRAIN = "https://s3.amazonaws.com https://tiles.mapterhorn.com"
 APP_CSP = ("default-src 'self'; script-src 'self' blob: 'unsafe-eval' 'wasm-unsafe-eval'; worker-src 'self' blob:; "
            "style-src 'self' 'unsafe-inline'; font-src 'self' data:; "
@@ -87,7 +87,8 @@ def unpack():
     page = app / "index.html"
     html = sub_once(r'(<meta charset="UTF-8" />)',
                     lambda m: f'{m[1]}\n    <meta http-equiv="Content-Security-Policy" content="{APP_CSP}" />\n'
-                              '    <meta name="robots" content="noindex" />', page.read_text(encoding="utf-8"), "app page")
+                              '    <meta name="robots" content="noindex" />\n'
+                              '    <script src="./plugins/ongole-explorer/smooth.js"></script>', page.read_text(encoding="utf-8"), "app page")
     page.write_text(html, encoding="utf-8")
 
 

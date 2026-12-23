@@ -20,7 +20,7 @@ The map engine is [GeoLibre](https://github.com/opengeos/GeoLibre) 3.15.0.
 | **Ride to RGUKT** | Pause, change speed or slide along the route | Same |
 | **Tour** | Visits nine landmarks, ending at the campus | Same |
 
-Search finds about 1,200 places. *Evening*, *Satellite*, *Signs* and *Traffic* change the view.
+Search finds about 1,200 places. *Evening*, *Satellite* and *Signs* change the view.
 *Live sky* matches the light and clouds to Ongole right now. *Street View* opens Google Street View at your spot in a new tab, where Google has pictures.
 **Now in Ongole** shows the current weather and air quality, recent local headlines, and food, shops, temples, hospitals and hotels near you.
 Camera markers and some place cards show real photographs.
@@ -28,16 +28,18 @@ Camera markers and some place cards show real photographs.
 
 ![Street level on the ride to the campus](docs/street.jpg)
 
+![The SSN / RGUKT campus, modelled from the satellite photo and photographs](docs/campus.jpg)
+
 ## What is real and what is estimated
 
-- 57,077 building outlines come from Overture Maps (OpenStreetMap, Google and Microsoft footprints).
-- 45,202 of them have a height estimated from 2023 satellite images. The rest are drawn as one storey.
+- 87,455 buildings are shown. Their outlines come from Overture Maps and, where that leaves gaps in the crowded parts of town, from the Google and Microsoft footprints combined by VIDA.
+- 72,186 of them have a height estimated from 2023 satellite images. The rest are drawn as one storey.
 - Roofs and ground show the real satellite photo (Esri World Imagery, the May 2025 release, about half a metre per pixel), shifted a few metres so that it lines up with the outlines.
-- The 199,391 trees stand where a 1 m canopy map (Meta and World Resources Institute) shows one. Their shapes are generated.
+- The 199,213 trees stand where a 1 m canopy map (Meta and World Resources Institute) shows one. Those on the campus were found in the satellite photo. Their shapes are generated.
 - Walls, windows, doors, balconies, water tanks and wall colours are generated, as are road surfaces, markings, poles and wires. They are not photographs of the real places.
-- Name boards carry real names from the map data, on the building nearest to each mapped place. Goods and shutters are generated.
-- **Vehicles, people and cattle are simulated.** They are not live traffic. The *Live traffic* links open Google Maps.
-- The SSN / RGUKT campus is modelled by hand from satellite pictures and photographs. Its layout and character follow the real buildings; exact sizes and small details are approximate.
+- Name boards carry real names from the map data, on the building nearest to each mapped place. Shutters are generated.
+- **The streets are empty.** There is no free live traffic feed for Ongole, so none is shown. The *Live traffic* links open Google Maps.
+- The SSN / RGUKT campus is modelled by hand. The plan (blocks, drives, courts, ground, gate) is traced from the satellite photo; storeys, arches, domes, gate, statue, painted walls and garden tables follow photographs. Heights and small details are approximate.
 - Temples, mosques and churches get a typical roof for their kind. The Jewett church is coloured after photographs.
 - Weather and air quality are model values for the town from Open-Meteo, not a sensor on a street.
 - Headlines are chosen by keywords from publishers' feeds every six hours. Stories about crime and deaths are left out.
@@ -53,8 +55,8 @@ Camera markers and some place cards show real photographs.
 | `site/` | The explorer page, its code and the map data |
 | `plugin/` | A small GeoLibre plugin that hands the map to the explorer page |
 | `site/assets/town.js`, `shaders.js` | Draw the buildings, shadows, trees and roads over the GeoLibre map |
-| `site/assets/campus.js`, `props.js`, `geo.js` | Models of the campus, vehicles, people, poles and roofs, built in code |
-| `site/assets/traffic.js`, `live.js` | The simulated street life; weather, air and headlines |
+| `site/assets/campus.js`, `props.js`, `geo.js` | Models of the campus, poles and temple, mosque and church roofs, built in code |
+| `site/assets/live.js` | Weather, air and headlines |
 | `config/` | The GeoLibre project, map style and lock-down policy |
 | `scripts/` | `build_site.py` makes the site; `build_news.py` gathers headlines; `fetch_sources.py`, `build_data.py`, `build_trees.py`, `build_relief.py` and `build_shift.py` remake the data |
 

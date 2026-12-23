@@ -1,6 +1,6 @@
 // A small mesh builder. Frame: x east, y south, z up, metres.
 // Vertex: position (3 floats), normal + material (4 bytes), colour (4 bytes).
-export const MAT = { matte: 0, gloss: 1, glass: 2, lamp: 3, plaster: 4, metal: 5, rail: 6, concrete: 7, sheet: 8, legA: 10, legB: 11, cloth: 12, frond: 13, flag: 14 };
+export const MAT = { matte: 0, gloss: 1, glass: 2, lamp: 3, plaster: 4, metal: 5, rail: 6, concrete: 7, sheet: 8, legA: 10, legB: 11, cloth: 12, frond: 13, flag: 14, arcade: 15, brick: 16, roof: 17, tar: 18 };
 
 export class Geo {
   constructor(verts = 4096) {

@@ -20,6 +20,9 @@ RAW.mkdir(parents=True, exist_ok=True)
 W, S, E, N = 79.94, 15.44, 80.12, 15.57
 OVERTURE = "s3://overturemaps-us-west-2/release/2026-12-16.0"
 HEIGHTS = "open-buildings-temporal-data"
+# Google, Microsoft and OpenStreetMap footprints combined by VIDA; this file covers coastal Andhra.
+MORE = ("https://s3.us-west-2.amazonaws.com/us-west-2.opendata.source.coop/vida/google-microsoft-osm-open-buildings/"
+        "geoparquet/by_country_s2/country_iso=IND/4200451077453119488.parquet")
 BOX = f"({S},{W},{N},{E})"
 KINDS = "amenity shop tourism historic leisure office railway public_transport healthcare building natural".split()
 OSM = {
@@ -69,6 +72,17 @@ def overture(theme, kind, columns, out):
         where bbox.xmin < {E} and bbox.xmax > {W} and bbox.ymin < {N} and bbox.ymax > {S})
         to '{(RAW / out).as_posix()}' (format parquet)""")
     print(out, "done")
+
+
+def more_buildings():
+    if (RAW / "more_buildings.parquet").exists():
+        return
+    db = duckdb.connect()
+    db.execute("install httpfs; load httpfs; install spatial; load spatial")
+    db.execute(f"""copy (select bf_source, confidence, ST_AsGeoJSON(geometry) g from read_parquet('{MORE}')
+        where bbox.xmin < {E} and bbox.xmax > {W} and bbox.ymin < {N} and bbox.ymax > {S})
+        to '{(RAW / "more_buildings.parquet").as_posix()}' (format parquet)""")
+    print("more_buildings done")
 
 
 def heights():
@@ -141,6 +155,7 @@ if __name__ == "__main__":
         jobs = [
             pool.submit(osm),
             pool.submit(heights),
+            pool.submit(more_buildings),
             pool.submit(canopy),
             pool.submit(land),
             pool.submit(overture, "buildings", "building", "class, subtype, names.primary as name, ST_AsGeoJSON(geometry) g", "buildings.parquet"),

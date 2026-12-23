@@ -19,10 +19,12 @@
   "sat": {
    "type": "raster",
    "tiles": [
-    "https://wayback.maptiles.arcgis.com/arcgis/rest/services/world_imagery/wmts/1.0.0/default028mm/mapserver/tile/32553/{z}/{y}/{x}"
+    "https://wayback.maptiles.arcgis.com/arcgis/rest/services/world_imagery/wmts/1.0.0/default028mm/mapserver/tile/32553/{z}/{y}/{x}",
+    "https://wayback-a.maptiles.arcgis.com/arcgis/rest/services/world_imagery/wmts/1.0.0/default028mm/mapserver/tile/32553/{z}/{y}/{x}",
+    "https://wayback-b.maptiles.arcgis.com/arcgis/rest/services/world_imagery/wmts/1.0.0/default028mm/mapserver/tile/32553/{z}/{y}/{x}"
    ],
    "tileSize": 256,
-   "maxzoom": 18,
+   "maxzoom": 16,
    "bounds": [
     79.9,
     15.4,
