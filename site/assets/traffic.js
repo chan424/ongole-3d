@@ -22,7 +22,7 @@ export class Traffic {
     this.list = [];
     this.nodes = new Map();
     this.grid = new Map();
-    this.roads = world.roads.filter((f) => !SKIP.test(f.properties.k)).map((f, id) => ({ id, p: f.geometry.coordinates.map(toXY), ll: f.geometry.coordinates, w: f.properties.w ?? 4, quiet: /service|living/.test(f.properties.k) || QUIET(f), one: f.properties.o, k: f.properties.k }));
+    this.roads = world.roads.filter((f) => !SKIP.test(f.properties.k)).map((f, id) => ({ id, p: f.geometry.coordinates.map(toXY), ll: f.geometry.coordinates, z: f.properties.z, w: f.properties.w ?? 4, quiet: /service|living/.test(f.properties.k) || QUIET(f), one: f.properties.o, k: f.properties.k }));
     for (const r of this.roads)
       r.p.forEach((p, i) => {
         const n = `${r.ll[i][0].toFixed(6)},${r.ll[i][1].toFixed(6)}`;
@@ -70,6 +70,8 @@ export class Traffic {
   /** Where an item wants to be: its lane, left of the direction of travel. */
   spot(o) {
     const p = o.r.p[o.i], q = o.r.p[o.i + o.dir] ?? p, L = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, dx = (q[0] - p[0]) / L, dy = (q[1] - p[1]) / L;
+    const z = o.r.z;
+    o.z = z ? z[o.i] + ((z[o.i + o.dir] ?? z[o.i]) - z[o.i]) * Math.min(1, o.d / L) : 0;
     return [p[0] + dx * o.d + dy * o.side, p[1] + dy * o.d - dx * o.side, dx, dy, L];
   }
   step(dt, fx, fy, R, walker) {

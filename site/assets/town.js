@@ -1,17 +1,17 @@
 // Draws the town over GeoLibre's map: buildings with the satellite photo on
 // their roofs, painted fronts, shadows, trees and street-level tarmac.
 // Work is split into z16 map tiles, built and textured as they come into view.
-import { BODY_VS, BODY_FS, SHADOW_FS, TREE_VS, TREE_FS, ROAD_VS, ROAD_FS, GROUND_VS, GROUND_FS, PROP_VS, PROP_FS, LEAF_VS, LEAF_FS, LEAF_SHADOW_FS, SKY_VS, SKY_FS, BOARD_VS, BOARD_FS } from "./shaders.js";
+import { BODY_VS, BODY_FS, SHADOW_FS, TREE_VS, TREE_FS, ROAD_VS, ROAD_FS, GROUND_VS, GROUND_FS, APRON_VS, APRON_FS, PROP_VS, PROP_FS, LEAF_VS, LEAF_FS, LEAF_SHADOW_FS, WEED_VS, WEED_FS, SKY_VS, SKY_FS, BOARD_VS, BOARD_FS } from "./shaders.js";
 import { campus, CENTRE } from "./campus.js";
 import { make } from "./props.js";
-import { simplify } from "./geo.js";
+import { Geo, MAT, simplify } from "./geo.js";
 import { Traffic } from "./traffic.js";
 
 const Z = 16, N = 2 ** Z;
 const mercX = (lng) => (lng + 180) / 360;
 const mercY = (lat) => (1 - Math.asinh(Math.tan((lat * Math.PI) / 180)) / Math.PI) / 2;
 const latOf = (my) => (Math.atan(Math.sinh(Math.PI * (1 - 2 * my))) * 180) / Math.PI;
-const PHOTO = (z, x, y) => `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}`;
+const PHOTO = (z, x, y) => `https://wayback.maptiles.arcgis.com/arcgis/rest/services/world_imagery/wmts/1.0.0/default028mm/mapserver/tile/32553/${z}/${y}/${x}`; // the clear May 2025 photo
 const TREEBOX = [79.94, 15.44, 80.12, 15.57];
 const small = matchMedia("(pointer: coarse)").matches, calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const REACH = small ? { detail: 420, z18: 480, z17: 1300, tree: 1500, leaf: 260, road: 1500, card: 110, board: 160, prop: 330 } : { detail: 700, z18: 850, z17: 2300, tree: 3000, leaf: 480, road: 2600, card: 230, board: 330, prop: 650 };
@@ -193,7 +193,8 @@ function invert(m) {
   return o;
 }
 
-export function townLayer(world, treeBytes, places = []) {
+/** shift: metres the photo is off, per z16 tile. rails: lines of [lng, lat]. way: the ride. */
+export function townLayer(world, treeBytes, places = [], { shift = {}, rails = [], way = [] } = {}) {
   // The campus has its own model; its outlines replace the mapped ones.
   const CX = mercX(CENTRE[0]), CY = mercY(CENTRE[1]), CM = 1 / (40075016.686 * Math.cos((CENTRE[1] * Math.PI) / 180));
   const model = campus();
@@ -219,15 +220,26 @@ export function townLayer(world, treeBytes, places = []) {
     const cx = Math.floor((x - 79.9) / 0.002), cy = Math.floor((y - 15.4) / 0.002);
     for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) yield world.cell(cx + i, cy + j) ?? [];
   }
-  let gl, map, P = {}, blank, square, mats, leafs, leaf, shadow, props = {}, moving = {}, campusMesh, campusFar = {}, clock = 0, trees = [];
-  const cells = new Map();
+  let gl, map, P = {}, blank, square, mats, leafs, leaf, weed, shadow, land = [], relief, props = {}, moving = {}, campusMesh, campusFar = {}, clock = 0, trees = [];
+  const cells = new Map(), joints = new Map(), jkey = (p) => `${p[0].toFixed(6)},${p[1].toFixed(6)}`;
+  /** Sideways direction at each point of a line, so that edges stay parallel round bends. */
+  const mitres = (g) => {
+    const q = g.map(flat), side = q.slice(1).map((b, i) => {
+      const L = Math.hypot(b[0] - q[i][0], b[1] - q[i][1]) || 1;
+      return [-(b[1] - q[i][1]) / L, (b[0] - q[i][0]) / L];
+    });
+    return q.map((_, i) => {
+      const a = side[Math.max(0, i - 1)], b = side[Math.min(side.length - 1, i)], x = a[0] + b[0], y = a[1] + b[1], l = Math.hypot(x, y) || 1, k = 1 / Math.max(0.6, (x * b[0] + y * b[1]) / l);
+      return [(x / l) * k, (y / l) * k];
+    });
+  };
   const cellAt = (lng, lat) => Math.floor(mercX(lng) * N) * 1e5 + Math.floor(mercY(lat) * N);
   const cell = (k) => {
     let c = cells.get(k);
     if (!c) {
       const x = Math.floor(k / 1e5), y = k % 1e5, my = (y + 0.5) / N;
       const mpu = 1 / (40075016.686 * Math.cos((latOf(my) * Math.PI) / 180)); // mercator units per metre
-      cells.set(k, (c = { x, y, ox: x / N, oy: y / N, mpu, size: 1 / N / mpu, builds: [], trees: [], palms: [], segs: [], level: 0, top: 6 }));
+      cells.set(k, (c = { x, y, ox: x / N, oy: y / N, mpu, size: 1 / N / mpu, builds: [], trees: [], palms: [], segs: [], ups: [], rails: [], path: [], level: 0, top: 6, rise: 0 }));
     }
     return c;
   };
@@ -241,10 +253,23 @@ export function townLayer(world, treeBytes, places = []) {
   for (const f of world.roads) {
     const g = f.geometry.coordinates, wide = (f.properties.w ?? 4) / 2;
     let s = 0;
+    const z = f.properties.z, mitre = z && mitres(g);
+    if (z) for (const p of g) joints.set(jkey(p), (joints.get(jkey(p)) ?? 0) + (p === g[0] || p === g.at(-1) ? 1 : 2));
     for (let i = 1; i < g.length; i++) {
       const c = cell(cellAt((g[i - 1][0] + g[i][0]) / 2, (g[i - 1][1] + g[i][1]) / 2));
-      c.segs.push([g[i - 1], g[i], wide, s, f.properties.k]);
+      const seg = [g[i - 1], g[i], wide, s, f.properties.k];
+      if (z && z[i - 1] + z[i] > 0.1) c.ups.push(Object.assign(seg, { z: [z[i - 1], z[i]], m: [mitre[i - 1], mitre[i]], p: f.properties })), (c.top = Math.max(c.top, Math.max(z[i - 1], z[i]) + 10));
+      c.segs.push(seg);
       s += Math.hypot((mercX(g[i][0]) - mercX(g[i - 1][0])) / c.mpu, (mercY(g[i][1]) - mercY(g[i - 1][1])) / c.mpu);
+    }
+  }
+  for (let i = 1; i < way.length; i++) cell(cellAt((way[i - 1][0] + way[i][0]) / 2, (way[i - 1][1] + way[i][1]) / 2)).path.push([way[i - 1], way[i], 0.34, i, "way"]);
+  for (const line of rails) {
+    let s = 0;
+    for (let i = 1; i < line.length; i++) {
+      const c = cell(cellAt((line[i - 1][0] + line[i][0]) / 2, (line[i - 1][1] + line[i][1]) / 2));
+      c.rails.push([line[i - 1], line[i], 2.1, s, "rail"]);
+      s += Math.hypot((mercX(line[i][0]) - mercX(line[i - 1][0])) / c.mpu, (mercY(line[i][1]) - mercY(line[i - 1][1])) / c.mpu);
     }
   }
   if (treeBytes) {
@@ -258,6 +283,17 @@ export function townLayer(world, treeBytes, places = []) {
       if (h >= 7 && luck < 0.3) c.palms.push(tx, ty, 0, luck * 700, 1, 1, 1, Math.min(1.5, h / 8.3));
       else c.trees.push(tx, ty, h, luck);
       c.top = Math.max(c.top, h + 2);
+    }
+  }
+
+  // Cells with a hill in them, including those with nothing built there.
+  const lngAt = (c, x) => (c.ox + x * c.mpu) * 360 - 180, latAt = (c, y) => latOf(c.oy + y * c.mpu);
+  if (world.relief) {
+    const { z, w, h, box } = world.relief;
+    for (let j = 0; j < h; j += 8) for (let i = 0; i < w; i += 8) if (z[j * w + i] > 0.3) cell(cellAt(box[0] + ((i + 0.5) / w) * (box[2] - box[0]), box[3] - ((j + 0.5) / h) * (box[3] - box[1])));
+    for (const c of cells.values()) {
+      for (let i = 0; i <= 14; i++) for (let j = 0; j <= 14; j++) c.rise = Math.max(c.rise, world.ground(lngAt(c, (c.size * i) / 14), latAt(c, (c.size * j) / 14)));
+      c.top += c.rise * 1.1;
     }
   }
 
@@ -330,17 +366,97 @@ export function townLayer(world, treeBytes, places = []) {
         const score = Math.min(L, 12) * (0.25 + Math.max(0, facing));
         if (score > best) (best = score), (front = i);
       });
-      const busy = near && near.d < 30 && near.p.w >= 6.5;
-      return { names: boards.get(b), stone: !!boards.get(b)?.some(([n]) => /jewet/i.test(n)), r, cx, cy, h: b.h, a: b.a, seed, front, holy: HOLY(boards.get(b)), shop: !HOLY(boards.get(b)) && b.h > 3.4 && b.a > 45 && seed % 100 < (busy ? 78 : 16), edu: false };
+      const busy = near && near.d < 30 && near.p.w >= 6.5, tall = b.h, luck = (seed * 7) % 100, plainUse = !boards.get(b) && !b.t;
+      const L4 = r.map((p, i) => Math.hypot(r[(i + 1) % 4][0] - p[0], r[(i + 1) % 4][1] - p[1])), box4 = r.length === 4 && Math.abs(L4[0] - L4[2]) < 1.2 && Math.abs(L4[1] - L4[3]) < 1.2 && Math.min(...L4) > 2.2;
+      const shed = box4 && (b.t === "industrial" || (b.a > 330 && tall < 8 && plainUse && luck < 80)) && Math.min(...L4) < 40;
+      const cottage = box4 && !shed && plainUse && tall < 3.7 && b.a < 95 && luck < (busy ? 18 : 42);
+      return { shed, pitch: shed ? 0.16 : cottage ? 0.2 + (seed % 5) * 0.03 : 0, brick: !shed && plainUse && tall < 4.5 && seed % 17 === 3, names: boards.get(b), stone: !!boards.get(b)?.some(([n]) => /jewet/i.test(n)), r, cx, cy, h: b.h, a: b.a, seed, front, holy: HOLY(boards.get(b)), shop: !shed && !HOLY(boards.get(b)) && b.h > 3.4 && b.a > 45 && seed % 100 < (busy ? 78 : 16), edu: false };
     });
     return c.local;
+  }
+  /** Two slopes and two gable ends over a four-cornered building. */
+  function pitched(m, b) {
+    const d = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]);
+    const r = d(b.r[0], b.r[1]) >= d(b.r[1], b.r[2]) ? b.r : [b.r[1], b.r[2], b.r[3], b.r[0]]; // eaves: 0-1 and 2-3
+    const L = d(r[0], r[1]), W = d(r[1], r[2]), up = b.pitch * W, ux = (r[1][0] - r[0][0]) / L, uy = (r[1][1] - r[0][1]) / L, o = Math.min(0.5, W * 0.08), e = Math.min(0.45, L * 0.05);
+    const mid = (p, q) => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], A = mid(r[0], r[3]), B = mid(r[1], r[2]);
+    for (const [p, q, a, c] of [[r[0], r[1], A, B], [r[2], r[3], B, A]]) {
+      const s = p === r[0] ? 1 : -1, vx = p[0] - a[0], vy = p[1] - a[1], w = Math.hypot(vx, vy) || 1, k = 1 + o / w, drop = (up * o) / w, len = Math.hypot(up, w), nx = ((vx / w) * up) / len, ny = ((vy / w) * up) / len, X = ux * e * s, Y = uy * e * s;
+      const v = [m.vert(a[0] + vx * k - X, a[1] + vy * k - Y, b.h - drop, 0, L, b, nx, ny, 4, 0), m.vert(c[0] + (q[0] - c[0]) * k + X, c[1] + (q[1] - c[1]) * k + Y, b.h - drop, L, L, b, nx, ny, 4, 0), m.vert(c[0] + X, c[1] + Y, b.h + up, L, L, b, nx, ny, 4, 0), m.vert(a[0] - X, a[1] - Y, b.h + up, 0, L, b, nx, ny, 4, 0)];
+      m.i.push(v[0], v[1], v[2], v[0], v[2], v[3]);
+    }
+    for (const [p, q, t, s] of [[r[3], r[0], A, -1], [r[1], r[2], B, 1]]) {
+      const v = [p, q].map((u) => m.vert(u[0], u[1], b.h, 0, L, b, ux * s, uy * s, 2, 0));
+      m.i.push(v[0], v[1], m.vert(t[0], t[1], b.h + up, 0, L, b, ux * s, uy * s, 2, 0));
+    }
+  }
+  /** Swept earth round the foot of each building: x, y, strength. */
+  function apron(c) {
+    const v = [], idx = [];
+    for (const b of ready(c)) {
+      const n = b.r.length, w = 0.9 + (b.seed % 9) * 0.12, side = b.r.map((p, i) => {
+        const q = b.r[(i + 1) % n], L = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1;
+        return [-(q[1] - p[1]) / L, (q[0] - p[0]) / L];
+      }), s = v.length / 3;
+      b.r.forEach((p, i) => {
+        const a = side[(i + n - 1) % n], q = side[i], x = a[0] + q[0], y = a[1] + q[1], l = Math.hypot(x, y) || 1, k = (w * 1.25) / l;
+        v.push(p[0], p[1], 1, p[0] + x * k, p[1] + y * k, 0);
+        const j = (i + 1) % n;
+        idx.push(s + i * 2, s + i * 2 + 1, s + j * 2 + 1, s + i * 2, s + j * 2 + 1, s + j * 2);
+      });
+    }
+    const vao = gl.createVertexArray();
+    gl.bindVertexArray(vao);
+    const bufs = [buffer(gl.ARRAY_BUFFER, new Float32Array(v)), buffer(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(idx))];
+    gl.enableVertexAttribArray(0), gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+    gl.bindVertexArray(null);
+    return { vao, bufs, n: idx.length };
   }
   function body(c) {
     const list = ready(c), m = new Mesh(list.length * 28 + 8);
     for (const b of list) {
-      const rise = b.h > 5 || b.a > 90 ? 0.85 : 0.25;
-      b.r.forEach((p, i) => m.wall(p, b.r[(i + 1) % b.r.length], 0, b.h + rise, b, 0, (i === b.front ? 1 : 0) + (b.shop || (b.names && !b.holy) ? 2 : 0) + (b.stone ? 8 : 0)));
-      m.lid(b.r, b.h, b, 1);
+      const rise = b.pitch ? 0 : b.h > 5 || b.a > 90 ? 0.85 : 0.25;
+      // On a slope the walls reach down to the lowest corner.
+      const g0 = c.rise > 0.3 ? world.ground(lngAt(c, b.cx), latAt(c, b.cy)) : 0;
+      const foot = g0 || c.rise > 0.3 ? Math.min(0, ...b.r.map((p) => world.ground(lngAt(c, p[0]), latAt(c, p[1])) - g0)) - 0.3 : 0;
+      b.r.forEach((p, i) => m.wall(p, b.r[(i + 1) % b.r.length], foot, b.h + rise, b, 0, (i === b.front ? 1 : 0) + (!b.shed && (b.shop || (b.names && !b.holy)) ? 2 : 0) + (b.brick ? 4 : 0) + (b.stone ? 8 : 0) + (b.shed ? 16 : 0)));
+      if (b.pitch) pitched(m, b);
+      else m.lid(b.r, b.h, b, 1);
+    }
+    return upload(m);
+  }
+  /** A low wall round the plot where there is room for one, with a gap for the gate. */
+  function yard(c, b) {
+    if (b.yard !== undefined || b.r.length !== 4 || b.a < 55 || b.a > 420 || b.shop || b.names || (b.seed * 3) % 100 > 46) return (b.yard ??= null);
+    b.yard = null;
+    const n = 4, gap = 2 + (b.seed % 4) * 0.5, side = b.r.map((p, i) => {
+      const q = b.r[(i + 1) % n], L = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1;
+      return [-(q[1] - p[1]) / L, (q[0] - p[0]) / L];
+    });
+    const R = b.r.map((p, i) => [p[0] + (side[(i + 3) % 4][0] + side[i][0]) * gap, p[1] + (side[(i + 3) % 4][1] + side[i][1]) * gap]);
+    for (let i = 0; i < 4; i++)
+      for (let t = 0; t < 1; t += 0.16) {
+        const x = lngAt(c, R[i][0] + (R[(i + 1) % 4][0] - R[i][0]) * t), y = latAt(c, R[i][1] + (R[(i + 1) % 4][1] - R[i][1]) * t), near = world.road(x, y, 0);
+        if (world.blocked(x, y, 1) || (near && near.d < (near.p.w ?? 4) / 2 + 0.5)) return;
+      }
+    b.yard = [];
+    const h = 1.2 + (b.seed % 5) * 0.15;
+    R.forEach((p, i) => {
+      const q = R[(i + 1) % 4], L = Math.hypot(q[0] - p[0], q[1] - p[1]), ux = (q[0] - p[0]) / L, uy = (q[1] - p[1]) / L, gate = i === b.front ? [L * 0.5 - 1.4, L * 0.5 + 1.4] : [L, L];
+      for (const [s, e] of [[0, gate[0]], [gate[1], L]]) {
+        if (e - s < 0.4) continue;
+        const at = (d, o) => [p[0] + ux * d + side[i][0] * o, p[1] + uy * d + side[i][1] * o], w = [at(s, 0), at(s, 0.16), at(e, 0.16), at(e, 0)].reverse();
+        w.h = h;
+        b.yard.push(w);
+      }
+    });
+    world.addBuildings({ features: b.yard.map((w) => ({ geometry: { coordinates: [[...w, w[0]].map(([x, y]) => [lngAt(c, x), latAt(c, y)])] }, properties: { h, a: 0, t: "model" } })) });
+  }
+  function fences(c) {
+    const m = new Mesh(2000);
+    for (const b of ready(c)) {
+      yard(c, b);
+      if (b.yard) for (const w of b.yard) m.block(w, -0.3, w.h, b, 2);
     }
     return upload(m);
   }
@@ -350,6 +466,7 @@ export function townLayer(world, treeBytes, places = []) {
       const { r, front } = b, p = r[front], q = r[(front + 1) % r.length];
       const L = Math.hypot(q[0] - p[0], q[1] - p[1]);
       if (L < 2) continue;
+      if (b.pitch) continue;
       const ux = (q[0] - p[0]) / L, uy = (q[1] - p[1]) / L, nx = -uy, ny = ux;
       const at = (s, o) => [p[0] + ux * s + nx * o, p[1] + uy * s + ny * o];
       const floors = Math.max(1, Math.round(b.h / 3.1)), fh = b.h / floors;
@@ -384,27 +501,83 @@ export function townLayer(world, treeBytes, places = []) {
     }
     return upload(m);
   }
-  function roads(c) {
-    const v = [], idx = [];
-    const xy = (p) => [(mercX(p[0]) - c.ox) / c.mpu, (mercY(p[1]) - c.oy) / c.mpu];
-    for (const [a, , w] of c.segs.concat(c.segs.map((s) => [s[1], s[1], s[2]]))) {
-      const [x, y] = xy(a), s = v.length / 8;
-      v.push(x, y, 0, 0, 0, 0, w, 1);
-      for (let k = 0; k < 10; k++) v.push(x, y, Math.cos(k * 0.6283), Math.sin(k * 0.6283), 0, 1, w, 1), idx.push(s, s + 1 + k, s + 1 + ((k + 1) % 10));
-    }
-    for (const [a, b, w, s0] of c.segs) {
-      const p = xy(a), q = xy(b), L = Math.hypot(q[0] - p[0], q[1] - p[1]);
-      if (L < 0.05) continue;
-      const nx = -(q[1] - p[1]) / L, ny = (q[0] - p[0]) / L, s = v.length / 8;
-      v.push(p[0], p[1], nx, ny, s0, 1, w, 0, p[0], p[1], -nx, -ny, s0, -1, w, 0, q[0], q[1], -nx, -ny, s0 + L, -1, w, 0, q[0], q[1], nx, ny, s0 + L, 1, w, 0);
-      idx.push(s, s + 1, s + 2, s, s + 2, s + 3);
-    }
+  const LANE = /residential|service|living|track|path|pedestrian|footway|steps|unclassified/;
+  const roadVao = (v, idx) => {
     const vao = gl.createVertexArray();
     gl.bindVertexArray(vao);
     const bufs = [buffer(gl.ARRAY_BUFFER, new Float32Array(v)), buffer(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(idx))];
-    for (let i = 0; i < 2; i++) gl.enableVertexAttribArray(i), gl.vertexAttribPointer(i, 4, gl.FLOAT, false, 32, i * 16);
+    for (const [i, n, o] of [[0, 4, 0], [1, 4, 16], [2, 2, 32]]) gl.enableVertexAttribArray(i), gl.vertexAttribPointer(i, n, gl.FLOAT, false, 40, o);
     gl.bindVertexArray(null);
     return { vao, bufs, n: idx.length };
+  };
+  /** Street surfaces: x y sideways | along side half-width cap | height lane. */
+  function roads(c, segs = c.segs.filter((s) => !s.z).concat(c.rails)) {
+    const v = [], idx = [], xy = (p) => [(mercX(p[0]) - c.ox) / c.mpu, (mercY(p[1]) - c.oy) / c.mpu];
+    for (const s of segs)
+      for (const e of s[4] === "rail" || s[4] === "way" ? [] : [0, 1]) {
+        const [x, y] = xy(s[e]), n = v.length / 10, w = s[2], z = s.z?.[e] ?? 0, l = LANE.test(s[4]) && w < 3.3 ? 1 : 0;
+        v.push(x, y, 0, 0, 0, 0, w, 1, z, l);
+        for (let k = 0; k < 10; k++) v.push(x, y, Math.cos(k * 0.6283), Math.sin(k * 0.6283), 0, 1, w, 1, z, l), idx.push(n, n + 1 + k, n + 1 + ((k + 1) % 10));
+      }
+    for (const seg of segs) {
+      const [a, b, w, s0, k] = seg, p = xy(a), q = xy(b), L = Math.hypot(q[0] - p[0], q[1] - p[1]);
+      if (L < 0.05) continue;
+      const l = k === "way" ? 3 : k === "rail" ? 2 : LANE.test(k) && w < 3.3 ? 1 : 0, N = [-(q[1] - p[1]) / L, (q[0] - p[0]) / L], M = seg.m ?? [N, N], z = seg.z ?? [0, 0];
+      const steep = c.rise > 0.3 && [a, b, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]].some((t) => world.ground(...t) > 0.05), parts = steep ? Math.ceil(L / 7) : 1;
+      for (let i = 0; i < parts; i++) {
+        const at = (t) => ({ x: p[0] + (q[0] - p[0]) * t, y: p[1] + (q[1] - p[1]) * t, n: t === 0 ? M[0] : t === 1 ? M[1] : N, z: z[0] + (z[1] - z[0]) * t, s: s0 + L * t }), A = at(i / parts), B = at((i + 1) / parts), n = v.length / 10;
+        for (const [e, d] of [[A, 1], [A, -1], [B, -1], [B, 1]]) v.push(e.x, e.y, e.n[0] * d, e.n[1] * d, e.s, d, w, 0, e.z, l);
+        idx.push(n, n + 1, n + 2, n, n + 2, n + 3);
+      }
+    }
+    return roadVao(v, idx);
+  }
+  /** Flyovers, bridges and the slopes up to them. */
+  function decks(c) {
+    const posts = [], g = new Geo(6000), xy = (p) => [(mercX(p[0]) - c.ox) / c.mpu, (mercY(p[1]) - c.oy) / c.mpu];
+    const GREY = [0.62, 0.605, 0.57], PALE = [0.73, 0.715, 0.67], DARK = [0.47, 0.455, 0.43], SOIL = [0.45, 0.40, 0.27], GRASS = [0.37, 0.40, 0.22];
+    for (const s of c.ups) {
+      const p = xy(s[0]), q = xy(s[1]), hw = s[2], big = /trunk|primary|secondary/.test(s[4]), over = !!s.p.b, L = Math.hypot(q[0] - p[0], q[1] - p[1]);
+      if (L < 0.05) continue;
+      const land = [world.ground(...s[0]), world.ground(...s[1])], z = [land[0] + s.z[0], land[1] + s.z[1]], hi = Math.max(...s.z);
+      const open = [0, 1].some((i) => (joints.get(jkey(s[i])) ?? 0) > 2);
+      // The far half of a divided road, to fill the strip between the two.
+      const mx = (s[0][0] + s[1][0]) / 2, my = (s[0][1] + s[1][1]) / 2, twin = big && s.p.o && !over ? world.road(mx, my, 0, (o) => o !== s.p && o.o && o.k === s.p.k && !o.b) : null;
+      const between = twin ? twin.d - hw - (twin.p.w ?? 4) / 2 : 0, tw = between > 0.3 && between < 12 ? xy(twin.at) : null;
+      for (const d of [1, -1]) {
+        const n = [-(q[1] - p[1]) / L * d, ((q[0] - p[0]) / L) * d], at = (i, o, h) => { const e = i ? q : p, m = s.m[i]; return [e[0] + m[0] * d * o, e[1] + m[1] * d * o, h]; };
+        const strip = (o1, h1, o2, h2, nz, col, m = MAT.concrete) => g.quad(at(0, o1, h1[0]), at(1, o1, h1[1]), at(1, o2, h2[1]), at(0, o2, h2[0]), [n[0] * (1 - Math.abs(nz)), n[1] * (1 - Math.abs(nz)), nz], col, m);
+        const lift = (k) => z.map((v) => v + k), base = land.map((v) => v - 0.4), out = hw + 0.32;
+        if (tw && (tw[0] - (p[0] + q[0]) / 2) * n[0] + (tw[1] - (p[1] + q[1]) / 2) * n[1] > 0) {
+          strip(hw - 0.05, lift(-0.02), hw, lift(0.2), 0, PALE), strip(hw, lift(0.2), hw + between / 2 + 0.05, lift(0.24), 1, GRASS, MAT.matte);
+          continue;
+        }
+        const wall = over || big || hi > 5.5;
+        if (hi > 0.6 && !open && (wall || hi > 1.5)) {
+          const h = wall ? 0.9 : 0.55, w = wall ? 0.32 : 0.2;
+          strip(hw, lift(0), hw, lift(h), 0, PALE), g.i.length, strip(hw, lift(h), hw + w, lift(h), 1, PALE), strip(hw + w, lift(h), hw + w, lift(wall ? -0.1 : -0.3), 0, PALE);
+        }
+        if (over) strip(out, lift(0), out, lift(hi > 3 ? -1.1 : -0.5), 0, GREY), strip(out, lift(hi > 3 ? -1.1 : -0.5), 0, lift(hi > 3 ? -1.1 : -0.5), -1, DARK);
+        else if (wall) strip(hw, lift(0), out, lift(0), 1, GREY), strip(out, lift(0), out, base, 0, GREY);
+        else strip(hw - 0.1, lift(-0.03), hw + 0.9, lift(-0.08), 1, SOIL, MAT.matte), strip(hw + 0.9, lift(-0.08), hw + 0.9 + 1.5 * hi, [land[0] - 0.05, land[1] - 0.05], 0.75, s.p.k.length % 2 ? SOIL : GRASS, MAT.matte);
+      }
+      // Piers with a cross beam, kept off the streets and tracks below.
+      if (over && hi > 3.5)
+        for (let k = Math.ceil(s[3] / 22) * 22 - s[3]; k < L; k += 22) {
+          const t = k / L, x = p[0] + (q[0] - p[0]) * t, y = p[1] + (q[1] - p[1]) * t, top = z[0] + (z[1] - z[0]) * t - 1.1, ground = land[0] + (land[1] - land[0]) * t;
+          const under = world.road(lngAt(c, x), latAt(c, y), 0, (o) => !o.z);
+          if (under && under.d < (under.p.w ?? 4) / 2 + 1) continue;
+          const ux = (q[0] - p[0]) / L, uy = (q[1] - p[1]) / L, half = Math.min(1.6, hw * 0.4);
+          posts.push([[0.7, half], [0.7, -half], [-0.7, -half], [-0.7, half]].map(([a, b]) => [x + ux * a - uy * b, y + uy * a + ux * b]));
+          g.at(x, y, 0, Math.atan2(q[1] - p[1], q[0] - p[0]));
+          g.box(-0.9, 0.9, -hw * 0.95, hw * 0.95, top - 1, top, GREY, MAT.concrete, "Z");
+          g.box(-0.7, 0.7, -Math.min(1.6, hw * 0.4), Math.min(1.6, hw * 0.4), ground - 0.3, top - 1, PALE, MAT.concrete, "zZ");
+          g.at();
+        }
+    }
+    if (posts.length) world.addBuildings({ features: posts.map((r) => ({ geometry: { coordinates: [[...r, r[0]].map(([x, y]) => [lngAt(c, x), latAt(c, y)])] }, properties: { h: 4, a: 0, t: "model" } })) });
+    const road = roads(c, c.ups), m = propMesh(g);
+    return { road, frame: { vao: propVao(m), n: m.n }, vao: road.vao, bufs: [...road.bufs, m.vb, m.ib], n: road.n };
   }
   function grove(c) {
     const data = buffer(gl.ARRAY_BUFFER, new Float32Array(c.trees));
@@ -438,6 +611,47 @@ export function townLayer(world, treeBytes, places = []) {
     };
   }
 
+  /** Weeds and scrub where the photo is green and nothing is built: grass tufts in 8 x 8 blocks. */
+  function scrub(c) {
+    const n = 8, S = 512, k = S / c.size, cv = new OffscreenCanvas(S, S), g = cv.getContext("2d", { willReadFrequently: true });
+    const line = (p) => [((mercX(p[0]) - c.ox) / c.mpu) * k, ((mercY(p[1]) - c.oy) / c.mpu) * k];
+    g.fillStyle = g.strokeStyle = "#000";
+    for (const s of c.segs) g.lineWidth = (s[2] * 2 + 1.2) * k, g.beginPath(), g.moveTo(...line(s[0])), g.lineTo(...line(s[1])), g.stroke();
+    for (const b of ready(c)) {
+      g.beginPath();
+      b.r.forEach(([x, y], i) => (i ? g.lineTo(x * k, y * k) : g.moveTo(x * k, y * k)));
+      g.closePath(), (g.lineWidth = 1.4 * k), g.fill(), g.stroke();
+    }
+    const used = g.getImageData(0, 0, S, S).data, T = c.tint, blocks = Array.from({ length: n * n }, () => []), step = small ? 2.6 : 1.7;
+    let r = (c.x * 7919 + c.y * 104729) % 2147483647 || 1;
+    const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647;
+    for (let y = 0; y < c.size; y += step)
+      for (let x = 0; x < c.size; x += step) {
+        const px = x + rnd() * step, py = y + rnd() * step, a = rnd(), b = rnd();
+        if (px >= c.size || py >= c.size) continue;
+        const o = (Math.floor((py / c.size) * T.height) * T.width + Math.floor((px / c.size) * T.width)) * 4, green = T.data[o + 1] - Math.max(T.data[o], T.data[o + 2]);
+        const wild = green > 14 ? 0.6 : green > 3 ? 0.32 : 0.045;
+        if (a > wild || used[(Math.floor(py * k) * S + Math.floor(px * k)) * 4 + 3] > 20) continue;
+        blocks[Math.floor((py / c.size) * n) * n + Math.floor((px / c.size) * n)].push(px, py, 0.2 + b * b * (green > 3 ? 0.55 : 0.25) + (b > 0.97 ? 0.4 : 0), rnd());
+      }
+    const all = blocks.flat(), data = buffer(gl.ARRAY_BUFFER, new Float32Array(all)), list = [];
+    let from = 0;
+    blocks.forEach((v, i) => {
+      if (!v.length) return;
+      const vao = gl.createVertexArray();
+      gl.bindVertexArray(vao);
+      gl.bindBuffer(gl.ARRAY_BUFFER, weed.vb);
+      gl.enableVertexAttribArray(0), gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+      gl.bindBuffer(gl.ARRAY_BUFFER, data);
+      gl.enableVertexAttribArray(1), gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 16, from * 4), gl.vertexAttribDivisor(1, 1);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, weed.ib);
+      gl.bindVertexArray(null);
+      list.push({ vao, n: v.length / 4, x: (((i % n) + 0.5) * c.size) / n, y: ((Math.floor(i / n) + 0.5) * c.size) / n });
+      from += v.length;
+    });
+    return { list, bufs: [data] };
+  }
+
   const propMesh = (g) => {
     const vb = buffer(gl.ARRAY_BUFFER, new Uint8Array(g.b, 0, g.n * 20)), ib = buffer(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(g.i));
     return { vb, ib, n: g.i.length };
@@ -465,25 +679,30 @@ export function townLayer(world, treeBytes, places = []) {
   function poles(c) {
     const inst = [], line = [], clear = (x, y) => !world.blocked((c.ox + x * c.mpu) * 360 - 180, latOf(c.oy + y * c.mpu), 1);
     let last = null;
-    for (const [a, b, hw, s0, k] of c.segs) {
+    for (const seg of c.segs) {
+      const [a, b, hw, s0, k] = seg;
       if ((a[0] > 79.9672 && a[0] < 79.9712 && a[1] > 15.5355 && a[1] < 15.5396) || hw < 2.4 || /track|path|motorway|service/.test(k)) continue;
       const p = [(mercX(a[0]) - c.ox) / c.mpu, (mercY(a[1]) - c.oy) / c.mpu], q = [(mercX(b[0]) - c.ox) / c.mpu, (mercY(b[1]) - c.oy) / c.mpu];
       const L = Math.hypot(q[0] - p[0], q[1] - p[1]), ux = (q[0] - p[0]) / L, uy = (q[1] - p[1]) / L;
       if (!s0) last = null;
       for (let s = Math.ceil((s0 - 15) / 30) * 30 + 15 - s0; s < L; s += 30) {
         if (s < 0) continue;
-        const o = hw + 0.75, x = p[0] + ux * s + uy * o, y = p[1] + uy * s - ux * o;
-        if (!clear(x, y)) {
+        const o = hw + (seg.z ? 0.12 : 0.75), zz = seg.z ? seg.z[0] + (seg.z[1] - seg.z[0]) * (s / L) : 0, x = p[0] + ux * s + uy * o, y = p[1] + uy * s - ux * o;
+        if (!clear(x, y) && zz < 3) {
           last = null;
           continue;
         }
         // the lamp arm (+y of the model) reaches over the road
-        const at = [x, y, Math.atan2(-uy, -ux) + Math.PI];
-        inst.push(x, y, 0, at[2], 1, 1, 1, 1);
+        const at = [x, y, Math.atan2(-uy, -ux) + Math.PI, zz + (c.rise > 0.3 ? world.ground(lngAt(c, x), latAt(c, y)) : 0)];
+        inst.push(x, y, zz, at[2], 1, 1, 1, 1);
+        if (zz > 0.8) {
+          last = null;
+          continue;
+        }
         if (last && Math.hypot(last[0] - x, last[1] - y) < 45)
           for (const e of [-0.8, 0, 0.8]) {
-            const w = (t, z) => [t[0] - Math.sin(t[2]) * e, t[1] + Math.cos(t[2]) * e, z], h = e ? 8.35 : 8.75, A = w(last, h), B = w(at, h);
-            for (let i = 0; i < 6; i++) for (const f of [i / 6, (i + 1) / 6]) line.push(A[0] + (B[0] - A[0]) * f, A[1] + (B[1] - A[1]) * f, h - 2.6 * f * (1 - f));
+            const w = (t, z) => [t[0] - Math.sin(t[2]) * e, t[1] + Math.cos(t[2]) * e, z + t[3]], h = e ? 8.35 : 8.75, A = w(last, h), B = w(at, h);
+            for (let i = 0; i < 6; i++) for (const f of [i / 6, (i + 1) / 6]) line.push(A[0] + (B[0] - A[0]) * f, A[1] + (B[1] - A[1]) * f, A[2] + (B[2] - A[2]) * f - 2.6 * f * (1 - f));
           }
         last = at;
       }
@@ -544,7 +763,7 @@ export function townLayer(world, treeBytes, places = []) {
         do g.font = `700 ${size}px "Anek Telugu", sans-serif`;
         while (g.measureText(name).width > 484 && (size -= 2) > 14);
         g.fillText(name, sx + 256, sy + 35);
-        const at = (s, o, z) => [p[0] + ux * s + nx * o, p[1] + uy * s + ny * o, z], s = v.length / 7, k = 1 / cv.height;
+        const g0 = world.ground(lngAt(c, b.cx), latAt(c, b.cy)), at = (s, o, z) => [p[0] + ux * s + nx * o, p[1] + uy * s + ny * o, z + g0], s = v.length / 7, k = 1 / cv.height;
         // left to right as seen from the street
         for (const [e, z, tu, tv] of [[mid + w / 2, top - h, sx + 1, sy + 63], [mid - w / 2, top - h, sx + 511, sy + 63], [mid - w / 2, top, sx + 511, sy + 1], [mid + w / 2, top, sx + 1, sy + 1]]) v.push(...at(e, out, z), tu / 1024, tv * k, nx, ny);
         idx.push(s, s + 1, s + 2, s, s + 2, s + 3);
@@ -566,6 +785,9 @@ export function townLayer(world, treeBytes, places = []) {
     sharpen();
     return { vao, bufs, n: idx.length, tex };
   }
+  /** Tell a shader where a frame lies on the height picture. */
+  const reliefBox = world.relief?.box ?? [79.93, 15.43, 80.13, 15.58], rx = [mercX(reliefBox[0]), mercX(reliefBox[2])], ry = [mercY(reliefBox[3]), mercY(reliefBox[1])];
+  const place = (u, f) => u.u_ro && gl.uniform4f(u.u_ro, (f.ox - rx[0]) / (rx[1] - rx[0]), (f.oy - ry[0]) / (ry[1] - ry[0]), f.mpu / (rx[1] - rx[0]), f.mpu / (ry[1] - ry[0]));
   const sharpen = (target = gl.TEXTURE_2D) => {
     const ext = gl.getExtension("EXT_texture_filter_anisotropic");
     if (ext) gl.texParameterf(target, ext.TEXTURE_MAX_ANISOTROPY_EXT, small ? 2 : 4);
@@ -592,20 +814,29 @@ export function townLayer(world, treeBytes, places = []) {
 
   // Satellite pictures, coarse first, sharper when close.
   let loading = 0;
+  const kept = new Map(); // photo tiles in use lately, shared by neighbouring cells
+  function photoTile(z, x, y) {
+    const k = `${z}/${x}/${y}`, have = kept.get(k);
+    if (have) return kept.delete(k), kept.set(k, have), have;
+    const got = fetch(PHOTO(z, x, y)).then((r) => (r.ok ? r.blob() : Promise.reject(r.status))).then(createImageBitmap);
+    got.catch(() => kept.delete(k));
+    kept.set(k, got);
+    if (kept.size > (small ? 90 : 220)) kept.delete(kept.keys().next().value);
+    return got;
+  }
   async function picture(c, z) {
     c.wants = z;
     loading++;
-    const n = 2 ** (z - Z);
+    // Slide the photo so that it lies under the buildings it shows.
+    const w = 256 * 2 ** (z - Z), size = Math.max(64, w), [x0, y0] = (shift[`${c.x}/${c.y}`] ?? [0, 0]).map((v, i) => (i ? c.y : c.x) * w + (v / c.size) * w);
     try {
       const jobs = [];
-      for (let i = 0; i < n; i++)
-        for (let j = 0; j < n; j++)
-          jobs.push(fetch(PHOTO(z, c.x * n + i, c.y * n + j)).then((r) => (r.ok ? r.blob() : Promise.reject(r.status))).then(createImageBitmap).then((b) => [b, i, j]));
-      const parts = await Promise.all(jobs);
-      const cv = document.createElement("canvas");
-      cv.width = cv.height = 256 * n;
+      for (let i = Math.floor(x0 / 256); i * 256 < x0 + w; i++)
+        for (let j = Math.floor(y0 / 256); j * 256 < y0 + w; j++) jobs.push(photoTile(z, i, j).then((b) => [b, i, j]));
+      const parts = await Promise.all(jobs), cv = document.createElement("canvas"), k = size / w;
+      cv.width = cv.height = size;
       const g = cv.getContext("2d");
-      for (const [b, i, j] of parts) g.drawImage(b, i * 256, j * 256, 256, 256), b.close();
+      for (const [b, i, j] of parts) g.drawImage(b, (i * 256 - x0) * k, (j * 256 - y0) * k, 256 * k, 256 * k);
       c.pending = [cv, z];
     } catch {
       c.retry = performance.now() + 15000;
@@ -616,6 +847,11 @@ export function townLayer(world, treeBytes, places = []) {
   }
   function applyPicture(c) {
     const [cv, z] = c.pending;
+    if (z > 16 && !c.tint) {
+      const t = new OffscreenCanvas(256, 256).getContext("2d", { willReadFrequently: true });
+      t.drawImage(cv, 0, 0, 256, 256);
+      c.tint = t.getImageData(0, 0, 256, 256);
+    }
     c.pending = null;
     if (c.tex) gl.deleteTexture(c.tex);
     c.tex = gl.createTexture();
@@ -657,8 +893,9 @@ export function townLayer(world, treeBytes, places = []) {
         tree: program(TREE_VS, TREE_FS, ["a_v", "a_t"]), treeShade: program(TREE_VS, SHADOW_FS, ["a_v", "a_t"]),
         prop: program(PROP_VS, PROP_FS, ["a_pos", "a_nm", "a_col", "a_i", "a_j"]), propShade: program(PROP_VS, SHADOW_FS, ["a_pos", "a_nm", "a_col", "a_i", "a_j"]),
         leaf: program(LEAF_VS, LEAF_FS, ["a_v", "a_t", "a_k"]), leafShade: program(LEAF_VS, LEAF_SHADOW_FS, ["a_v", "a_t", "a_k"]),
+        weed: program(WEED_VS, WEED_FS, ["a_v", "a_t"]),
         sky: program(SKY_VS, SKY_FS, ["a_g"]), board: program(BOARD_VS, BOARD_FS, ["a_pos", "a_uv", "a_n"]),
-        road: program(ROAD_VS, ROAD_FS, ["a_r", "a_d"]), ground: program(GROUND_VS, GROUND_FS, ["a_g"]),
+        road: program(ROAD_VS, ROAD_FS, ["a_r", "a_d", "a_z"]), ground: program(GROUND_VS, GROUND_FS, ["a_g"]), apron: program(APRON_VS, APRON_FS, ["a_g"]),
       };
       trees = [2, 1, 0].map((l) => {
         const t = icosphere(l);
@@ -671,6 +908,24 @@ export function townLayer(world, treeBytes, places = []) {
       gl.enableVertexAttribArray(0);
       gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
       gl.bindVertexArray(null);
+      land = [64, 24].map((k) => {
+        const v = [], ix = [];
+        for (let j = 0; j <= k; j++) for (let i = 0; i <= k; i++) v.push(i / k, j / k);
+        for (let j = 0; j < k; j++) for (let i = 0; i < k; i++) ix.push(j * (k + 1) + i, j * (k + 1) + i + 1, (j + 1) * (k + 1) + i, j * (k + 1) + i + 1, (j + 1) * (k + 1) + i + 1, (j + 1) * (k + 1) + i);
+        const vao = gl.createVertexArray();
+        gl.bindVertexArray(vao);
+        buffer(gl.ARRAY_BUFFER, new Float32Array(v)), buffer(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(ix));
+        gl.enableVertexAttribArray(0), gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+        gl.bindVertexArray(null);
+        return { vao, n: ix.length };
+      });
+      relief = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, relief);
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+      gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+      if (world.relief) gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16F, world.relief.w, world.relief.h, 0, gl.RED, gl.FLOAT, world.relief.z);
+      else gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16F, 1, 1, 0, gl.RED, gl.FLOAT, new Float32Array(1));
+      for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
       blank = gl.createTexture();
       gl.bindTexture(gl.TEXTURE_2D, blank);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([150, 144, 132, 255]));
@@ -690,14 +945,21 @@ export function townLayer(world, treeBytes, places = []) {
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
       {
         // leaf cards spread evenly over the crown
-        const q = [], ix = [], N = small ? 34 : 58;
+        const cards = (N, span) => {
+        const q = [], ix = [];
         for (let i = 0; i < N; i++) {
-          const z = 1 - ((i + 0.5) / N) * 1.72, r = Math.sqrt(Math.max(0, 1 - z * z)), a = i * 2.39996, k = i % 4 ? 0.95 : 0.6;
+          const z = 1 - ((i + 0.5) / N) * span, r = Math.sqrt(Math.max(0, 1 - z * z)), a = i * 2.39996, k = i % 4 ? 0.95 : 0.6;
           for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) q.push(Math.cos(a) * r * k, Math.sin(a) * r * k, z * k, x, y, (i * 0.618) % 1);
           ix.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3);
         }
         gl.bindVertexArray(null);
-        leaf = { vb: buffer(gl.ARRAY_BUFFER, new Float32Array(q)), ib: buffer(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(ix)), n: ix.length };
+        return { vb: buffer(gl.ARRAY_BUFFER, new Float32Array(q)), ib: buffer(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(ix)), n: ix.length };
+        };
+        leaf = cards(small ? 34 : 58, 1.86);
+        const w = [], wi = [];
+        for (let i = 0; i < 3; i++) for (const [x, y] of [[-1, 0], [1, 0], [1, 1], [-1, 1]]) w.push(x, y, i * 1.047);
+        for (let i = 0; i < 12; i += 4) wi.push(i, i + 1, i + 2, i, i + 2, i + 3);
+        weed = { vb: buffer(gl.ARRAY_BUFFER, new Float32Array(w)), ib: buffer(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(wi)), n: wi.length };
       }
       const S = small ? 1024 : 2048;
       shadow = { S, tex: gl.createTexture(), fb: gl.createFramebuffer(), key: "" };
@@ -729,16 +991,18 @@ export function townLayer(world, treeBytes, places = []) {
       } catch (e) {
         console.warn("campus copies:", e.message); // the full model still draws
       }
-      for (const c of cells.values()) c.body = c.extra = c.road = c.grove = c.tex = c.pole = c.sign = c.holy = null, (c.level = 0);
+      for (const c of cells.values()) c.body = c.extra = c.road = c.way = c.deck = c.apron = c.fence = c.scrub = c.grove = c.tex = c.pole = c.sign = c.holy = null, (c.level = 0);
     },
     onRemove() {
       for (const c of cells.values()) {
-        drop(c.body), drop(c.extra), drop(c.road), drop(c.pole), drop(c.sign);
+        drop(c.body), drop(c.extra), drop(c.road), drop(c.deck), drop(c.way), drop(c.apron), drop(c.fence), drop(c.pole), drop(c.sign);
         if (c.sign) gl.deleteTexture(c.sign.tex);
+        for (const s of c.scrub?.list ?? []) gl.deleteVertexArray(s.vao);
+        c.scrub?.bufs.forEach((b) => gl.deleteBuffer(b));
         c.grove?.bufs.forEach((b) => gl.deleteBuffer(b));
         c.grove?.vaos.forEach((v) => gl.deleteVertexArray(v));
         if (c.tex) gl.deleteTexture(c.tex);
-        c.body = c.extra = c.road = c.grove = c.tex = c.pole = c.sign = c.holy = null;
+        c.body = c.extra = c.road = c.way = c.deck = c.apron = c.fence = c.scrub = c.grove = c.tex = c.pole = c.sign = c.holy = null;
       }
       Object.values(P).forEach((p) => gl.deleteProgram(p.p));
     },
@@ -747,6 +1011,7 @@ export function townLayer(world, treeBytes, places = []) {
       if (!this.on || map.getTerrain() || map.getZoom() < 12.6) return false;
       const t0 = performance.now(), dt = Math.min(0.1, (t0 - (this.then ?? t0)) / 1000), eye = this.eye ?? camera(map), zoom = map.getZoom();
       this.then = t0;
+      const low = eye[2] - (this.eye ? world.ground(eye[0], eye[1]) : 0);
       clock = (clock + dt) % 3600;
       const ex = mercX(eye[0]), ey = mercY(eye[1]), alt = eye[2];
       const frame = (ox, oy, k, o = {}) => {
@@ -778,30 +1043,31 @@ export function townLayer(world, treeBytes, places = []) {
       }
       seen.sort((a, b) => a.d - b.d);
       const n = this.night, up = this.sun ?? (n ? [-0.8, 0.18, 0.3] : [-0.5, 0.56, 0.66]), sl = Math.hypot(...up), S = up.map((v) => v / sl);
-      const F = (this.now = { t0, eye, alt, zoom, seen, frame, S, cast: [-S[0] / S[2], -S[1] / S[2]].map((v) => v * (n ? 0.55 : 1)), more: false });
+      const F = (this.now = { t0, eye, alt, low, zoom, seen, frame, S, cast: [-S[0] / S[2], -S[1] / S[2]].map((v) => v * (n ? 0.55 : 1)), more: false });
       F.campus = frame(CX, CY, CM, (this.campusFrame ??= {}));
       F.campus.d = Math.hypot(Math.max(0, Math.abs(F.campus.e[0]) - 150), Math.max(0, Math.abs(F.campus.e[1]) - 190), alt * 0.6);
       F.campus.on = F.campus.d < 5200 && inView(F.campus.m, -170, -210, 190, 210, 36);
       // Where the detail is wanted: ahead of the eye, or the middle of the map.
-      const close = this.street && alt < 120, b = (map.getBearing() * Math.PI) / 180, ahead = close ? 0.62 : 0, mid = map.getCenter();
-      const R = close ? 105 + alt * 1.4 : Math.max(90, 470 * 2 ** (17 - zoom));
+      const close = this.street && low < 120, b = (map.getBearing() * Math.PI) / 180, ahead = close ? 0.62 : 0, mid = map.getCenter();
+      const R = close ? 105 + low * 1.4 : Math.max(90, 470 * 2 ** (17 - zoom));
       F.R = R;
-      F.at = close ? [(ex - GX) / GM + Math.sin(b) * R * ahead, (ey - GY) / GM - Math.cos(b) * R * ahead] : this.street ? [(ex - GX) / GM + Math.sin(b) * alt * 1.6, (ey - GY) / GM - Math.cos(b) * alt * 1.6] : [(mercX(mid.lng) - GX) / GM, (mercY(mid.lat) - GY) / GM];
+      F.at = close ? [(ex - GX) / GM + Math.sin(b) * R * ahead, (ey - GY) / GM - Math.cos(b) * R * ahead] : this.street ? [(ex - GX) / GM + Math.sin(b) * low * 1.6, (ey - GY) / GM - Math.cos(b) * low * 1.6] : [(mercX(mid.lng) - GX) / GM, (mercY(mid.lat) - GY) / GM];
       F.shade = R < 1500;
       const step = R * 0.12; // move in steps so the shadow map can be reused between frames
       F.focus = F.at;
       F.at = F.at.map((v) => Math.round(v / step) * step);
+      const g0 = Math.round(world.ground((GX + F.at[0] * GM) * 360 - 180, latOf(GY + F.at[1] * GM)) / 4) * 4; // the shadow map follows hills
       if (F.shade) {
         const rl = Math.hypot(S[0], S[1]), ri = [S[1] / rl, -S[0] / rl, 0], v = [ri[1] * S[2], -ri[0] * S[2], ri[0] * S[1] - ri[1] * S[0]], k = 1 / (2 * R), D = 1 / (2.6 * R + 140), px = shadow.S;
-        const a = (ri[0] * F.at[0] + ri[1] * F.at[1]) * k * px, c = (v[0] * F.at[0] + v[1] * F.at[1]) * k * px;
+        const a = (ri[0] * F.at[0] + ri[1] * F.at[1]) * k * px, c = (v[0] * F.at[0] + v[1] * F.at[1] + v[2] * g0) * k * px;
         const A = Math.floor(a) / px, C = Math.floor(c) / px;
         /** Local frame -> shadow map coordinates (0..1, depth away from the sun). */
         F.light = (f, clip) => {
           const o = [(f.ox - GX) / GM, (f.oy - GY) / GM], g = f.mpu / GM, s = clip ? 2 : 1, h = clip ? 0 : 0.5;
-          const q = [ri[0] * o[0] + ri[1] * o[1], v[0] * o[0] + v[1] * o[1], S[0] * (o[0] - F.at[0]) + S[1] * (o[1] - F.at[1])];
+          const q = [ri[0] * o[0] + ri[1] * o[1], v[0] * o[0] + v[1] * o[1], S[0] * (o[0] - F.at[0]) + S[1] * (o[1] - F.at[1]) - S[2] * g0];
           return new Float32Array([ri[0] * k * s * g, v[0] * k * s * g, -S[0] * D * s, 0, ri[1] * k * s * g, v[1] * k * s * g, -S[1] * D * s, 0, 0, v[2] * k * s, -S[2] * D * s, 0, (q[0] * k - A) * s + h, (q[1] * k - C) * s + h, -q[2] * D * s + h, 1]);
         };
-        F.key = [A, C, R.toFixed(1), S.map((x) => x.toFixed(4))].join();
+        F.key = [A, C, g0.toFixed(1), R.toFixed(1), S.map((x) => x.toFixed(4))].join();
       }
       return true;
     },
@@ -814,7 +1080,7 @@ export function townLayer(world, treeBytes, places = []) {
         const x = (c.ox - GX) / GM - F.at[0], y = (c.oy - GY) / GM - F.at[1];
         if (Math.hypot(Math.max(0, x, -x - c.size), Math.max(0, y, -y - c.size)) < F.R * 1.45) near.push(c);
       }
-      const key = `${F.key}|${near.map((c) => (c.body ? 1 : 0) + (c.extra ? 2 : 0) + (c.grove ? 4 : 0)).join("")}`;
+      const key = `${F.key}|${near.map((c) => (c.body ? 1 : 0) + (c.extra ? 2 : 0) + (c.grove ? 4 : 0) + (c.deck ? 8 : 0) + (c.fence ? 16 : 0)).join("")}`;
       if (key === shadow.key) return;
       shadow.key = key;
       gl.bindFramebuffer(gl.FRAMEBUFFER, shadow.fb);
@@ -827,21 +1093,25 @@ export function townLayer(world, treeBytes, places = []) {
       gl.clear(gl.DEPTH_BUFFER_BIT);
       gl.enable(gl.POLYGON_OFFSET_FILL);
       gl.polygonOffset(1.5, 2);
-      const go = (p, f) => (gl.useProgram(p.p), gl.uniform3f(p.u.u_shadow, 0, 0, 0), f(p.u));
+      const go = (p, f) => (gl.useProgram(p.p), gl.uniform3f(p.u.u_shadow, 0, 0, 0), gl.uniform1i(p.u.u_rel, 4), p.u.u_abs && gl.uniform1f(p.u.u_abs, 0), f(p.u));
+      gl.activeTexture(gl.TEXTURE4), gl.bindTexture(gl.TEXTURE_2D, relief), gl.activeTexture(gl.TEXTURE0);
       go(P.shade, (u) => {
         for (const c of near) {
+          place(u, c);
           gl.uniformMatrix4fv(u.u_m, false, F.light(c, true));
-          for (const o of [c.body, c.extra]) if (o) gl.bindVertexArray(o.vao), gl.drawElements(gl.TRIANGLES, o.n, gl.UNSIGNED_INT, 0);
+          for (const o of [c.body, c.extra, F.R < 260 ? c.fence : null]) if (o) gl.bindVertexArray(o.vao), gl.drawElements(gl.TRIANGLES, o.n, gl.UNSIGNED_INT, 0);
         }
       });
       go(P.propShade, (u) => {
         gl.uniform1f(u.u_time, 0);
-        if (Math.hypot((CX - GX) / GM - F.at[0], (CY - GY) / GM - F.at[1]) < F.R * 1.45 + 260) gl.uniformMatrix4fv(u.u_m, false, F.light(F.campus, true)), lone(), gl.bindVertexArray((campusFar[0.45] ?? campusMesh).vao), gl.drawElements(gl.TRIANGLES, (campusFar[0.45] ?? campusMesh).n, gl.UNSIGNED_INT, 0);
+        if (Math.hypot((CX - GX) / GM - F.at[0], (CY - GY) / GM - F.at[1]) < F.R * 1.45 + 260) place(u, F.campus), gl.uniformMatrix4fv(u.u_m, false, F.light(F.campus, true)), lone(), gl.bindVertexArray((campusFar[0.45] ?? campusMesh).vao), gl.drawElements(gl.TRIANGLES, (campusFar[0.45] ?? campusMesh).n, gl.UNSIGNED_INT, 0);
+        gl.uniform1f(u.u_abs, 1);
+        for (const c of near) if (c.deck) gl.uniformMatrix4fv(u.u_m, false, F.light(c, true)), lone(), gl.bindVertexArray(c.deck.frame.vao), gl.drawElements(gl.TRIANGLES, c.deck.frame.n, gl.UNSIGNED_INT, 0);
       });
       if (F.R < 700)
         go(P.treeShade, (u) => {
           gl.uniform1f(u.u_fat, 0.85);
-          for (const c of near) if (c.grove) gl.uniformMatrix4fv(u.u_m, false, F.light(c, true)), gl.bindVertexArray(c.grove.vaos[2]), gl.drawElementsInstanced(gl.TRIANGLES, trees[2].n, gl.UNSIGNED_SHORT, 0, c.grove.n);
+          for (const c of near) if (c.grove) place(u, c), gl.uniformMatrix4fv(u.u_m, false, F.light(c, true)), gl.bindVertexArray(c.grove.vaos[2]), gl.drawElementsInstanced(gl.TRIANGLES, trees[2].n, gl.UNSIGNED_SHORT, 0, c.grove.n);
         });
       gl.disable(gl.POLYGON_OFFSET_FILL);
       gl.bindVertexArray(null);
@@ -850,7 +1120,7 @@ export function townLayer(world, treeBytes, places = []) {
     render(_, args) {
       if (!(this.ready ?? this.prepare(args.defaultProjectionData.mainMatrix))) return void (this.ready = undefined);
       this.ready = undefined;
-      const { t0, eye, alt, zoom, seen, S, cast, campus: CF } = this.now, F = this.now, n = this.night;
+      const { t0, eye, alt, low, zoom, seen, S, cast, campus: CF } = this.now, F = this.now, n = this.night;
       // --- build and load, a little per frame
       let more = false;
       // Tarmac at eye level, and over the photo once the map is close enough.
@@ -863,34 +1133,54 @@ export function townLayer(world, treeBytes, places = []) {
           else c[key] = make(c);
         };
         want("body", c.builds.length, body);
-        want("road", tar > 0 && c.d < REACH.road && c.segs.length, roads);
+        want("road", tar > 0 && c.d < REACH.road && c.segs.length + c.rails.length, (c) => roads(c));
+        want("way", this.street && c.path.length && c.d < REACH.road, (c) => roads(c, c.path));
+        want("deck", c.ups.length && c.d < REACH.road * 1.6, decks);
+        want("apron", c.d < REACH.prop * 0.7 && c.builds.length && this.photo, apron);
         want("grove", c.d < REACH.tree && (c.trees.length || c.palms.length), grove);
         want("extra", c.d < REACH.detail && c.builds.length, extras);
+        want("scrub", this.street && low < 60 && c.tint && c.d < 130, scrub);
+        want("fence", c.d < REACH.prop * 0.4 && c.builds.length && c.body, fences);
         want("pole", c.d < REACH.prop && c.segs.length && zoom > 15.8, poles);
         want("holy", c.builds.length && c.body, roofs);
         want("sign", c.d < REACH.board && c.builds.length && zoom > 15.8, signs);
         if (c.pending) busy() ? (more = true) : applyPicture(c);
-        if (this.photo && !c.wants && loading < 5 && !(c.retry > performance.now())) {
-          const z = c.d < REACH.z18 ? 18 : c.d < REACH.z17 ? 17 : 16;
-          if (c.level < z) picture(c, c.level === 0 ? 16 : z);
-        }
         c.used = t0;
       }
+      // Something everywhere, but the surroundings sharpen before the horizon loads.
+      if (this.photo && loading < 16) {
+        const due = [];
+        for (const c of seen) {
+          const z = c.d < REACH.z18 ? 18 : c.d < REACH.z17 ? 17 : c.d < 4200 ? 16 : c.d < 7500 ? 15 : 14;
+          if (!c.wants && !c.pending && c.level < z && !(c.retry > performance.now())) {
+            // Coarse everywhere first, then one tile each, then sharp from the nearest out.
+            const next = !c.level ? Math.min(z, c.d < 500 ? 16 : 14) : c.level < 16 ? Math.min(z, 16) : z;
+            due.push([(next < 15 ? 0.4 : next < 17 ? 0.7 : 1.4) * c.d * (this.street && c.d > 1500 ? 3 : 1) + (next > 16 ? 250 : 0), c, next]);
+          }
+        }
+        due.sort((a, b) => a[0] - b[0]);
+        let free = 16 - loading;
+        for (const [, c, z] of due) {
+          if (free <= 0) break;
+          free -= z < 15 ? 0.2 : 1; // coarse cells share their tiles
+          picture(c, z);
+        }
+      }
       // --- people and vehicles
-      const alive = this.life && (this.street ? alt < 260 : zoom > 16);
+      const alive = this.life && (this.street ? low < 260 : zoom > 16);
       let base = null;
       if (alive) {
-        const R = this.street ? 230 + Math.min(200, alt) : Math.min(430, Math.max(170, F.R)), me = [(mercX(eye[0]) - GX) / GM, (mercY(eye[1]) - GY) / GM], at = this.street ? (alt < 40 ? me : F.at) : F.at;
+        const R = this.street ? 230 + Math.min(200, low) : Math.min(430, Math.max(170, F.R)), me = [(mercX(eye[0]) - GX) / GM, (mercY(eye[1]) - GY) / GM], at = this.street ? (low < 40 ? me : F.at) : F.at;
         traffic.busy = n ? 0.7 : 1;
-        traffic.step(calm ? 0 : (t0 - (this.lifeAt ?? t0)) / 1000, ...at, R, this.street && alt < 3 ? me : null);
+        traffic.step(calm ? 0 : (t0 - (this.lifeAt ?? t0)) / 1000, ...at, R, this.street && low < 3 ? me : null);
         this.lifeAt = t0;
         base = [Math.round(at[0] / 100) * 100, Math.round(at[1] / 100) * 100];
         this.lifeFrame = F.frame(GX + base[0] * GM, GY + base[1] * GM, GM, this.lifeFrame);
         const by = {}, sharp = this.street ? 42 : zoom > 18.6 ? 1e9 : 0;
         for (const o of traffic.list) {
           const d = Math.hypot(o.x - me[0], o.y - me[1]);
-          if (this.street && d < (o.K.walk ? 0.8 : o.K.len / 2 + (alt < 3 ? 0.6 : 2.4)) && alt < 9) continue;
-          ((by[o.kind] ??= { near: [], far: [] })[Math.max(d, alt) < sharp || sharp > 1e8 ? "near" : "far"]).push(o.x - base[0], o.y - base[1], 0, o.a, ...o.tint, o.size);
+          if (this.street && d < (o.K.walk ? 0.8 : o.K.len / 2 + (low < 3 ? 0.6 : 2.4)) && low < 9) continue;
+          ((by[o.kind] ??= { near: [], far: [] })[Math.max(d, low) < sharp || sharp > 1e8 ? "near" : "far"]).push(o.x - base[0], o.y - base[1], o.z ?? 0, o.a, ...o.tint, o.size);
         }
         for (const [k, m] of Object.entries(moving))
           for (const e of ["near", "far"]) {
@@ -913,6 +1203,9 @@ export function townLayer(world, treeBytes, places = []) {
         if (u.u_sm) gl.uniform1i(u.u_sm, 1);
         if (u.u_mat) gl.uniform1i(u.u_mat, 2);
         if (u.u_leafs) gl.uniform1i(u.u_leafs, 3);
+        if (u.u_rel) gl.uniform1i(u.u_rel, 4);
+        if (u.u_lift) gl.uniform1f(u.u_lift, 0.03);
+        if (u.u_abs) gl.uniform1f(u.u_abs, 0);
         if (u.u_fat) gl.uniform1f(u.u_fat, 1);
         if (u.u_shadow) gl.uniform3f(u.u_shadow, 0, 0, 0);
         if (u.u_son) gl.uniform2f(u.u_son, F.shade ? 1 : 0, (2 * F.R) / shadow.S);
@@ -920,6 +1213,7 @@ export function townLayer(world, treeBytes, places = []) {
       };
       const bind = (u, c) => {
         gl.uniformMatrix4fv(u.u_m, false, c.m);
+        place(u, c);
         if (u.u_eye) gl.uniform3fv(u.u_eye, c.e);
         if (u.u_sl && F.shade) gl.uniformMatrix4fv(u.u_sl, false, F.light(c));
         if (u.u_photo) gl.uniform1f(u.u_photo, this.photo ? 1 : 0);
@@ -934,19 +1228,35 @@ export function townLayer(world, treeBytes, places = []) {
       gl.activeTexture(gl.TEXTURE1), gl.bindTexture(gl.TEXTURE_2D, shadow.tex);
       gl.activeTexture(gl.TEXTURE2), gl.bindTexture(gl.TEXTURE_2D_ARRAY, mats);
       gl.activeTexture(gl.TEXTURE3), gl.bindTexture(gl.TEXTURE_2D, leafs);
+      gl.activeTexture(gl.TEXTURE4), gl.bindTexture(gl.TEXTURE_2D, relief);
       gl.activeTexture(gl.TEXTURE0);
       gl.disable(gl.CULL_FACE);
-      gl.disable(gl.DEPTH_TEST);
-      gl.depthMask(false);
-      gl.disable(gl.BLEND);
+      gl.enable(gl.DEPTH_TEST);
+      gl.depthFunc(gl.LEQUAL);
       gl.enable(gl.BLEND);
       gl.blendEquation(gl.FUNC_ADD);
       gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-      // --- ground and tarmac
-      if (this.photo && (this.street ? alt < 400 : zoom > 16.6)) {
+      // --- hills first: they hide what is behind them
+      gl.depthMask(true);
+      {
         const u = use(P.ground);
-        gl.bindVertexArray(square);
-        for (const c of seen) if (c.tex && c.d < 900) bind(u, c), gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+        gl.uniform1f(u.u_lift, 0);
+        for (const c of seen) if (c.rise > 0.3 && (c.tex || !this.photo)) bind(u, c), mesh(land[c.d < 1500 ? 0 : 1], gl.UNSIGNED_SHORT);
+      }
+      gl.depthMask(false);
+      // --- ground and tarmac
+      const reach = this.street ? 900 : 9000;
+      if (this.photo && (this.street ? low < 400 : zoom > 15.2)) {
+        const u = use(P.ground);
+        gl.uniform2f(u.u_reach, reach * 0.28, reach);
+        for (const c of seen) {
+          if (!c.tex || c.d > reach) continue;
+          bind(u, c);
+          if (c.rise > 0.3) mesh(land[0], gl.UNSIGNED_SHORT);
+          else gl.bindVertexArray(square), gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+        }
+        const w = use(P.apron);
+        for (const c of seen) if (c.apron && c.d < REACH.prop * 0.7) bind(w, c), mesh(c.apron);
       }
       if (tar > 0) {
         const u = use(P.road);
@@ -956,6 +1266,7 @@ export function townLayer(world, treeBytes, places = []) {
           gl.uniform1f(u.u_grow, grow);
           for (const c of seen) if (c.road && c.d < REACH.road) bind(u, c), mesh(c.road);
         }
+        if (this.street) for (const c of seen) if (c.way && c.d < REACH.road) bind(u, c), mesh(c.way);
       }
       // --- shadows on the ground, each spot darkened once
       const lod = (c) => (c.d < REACH.leaf ? 0 : c.d < REACH.leaf * 2.4 ? 1 : 2);
@@ -980,7 +1291,12 @@ export function townLayer(world, treeBytes, places = []) {
       {
         const u = flatten(P.propShade);
         if (CF.on && CF.d < 2500) bind(u, CF), lone(), mesh(campusFar[0.9] ?? campusMesh);
+        gl.uniform3f(u.u_shadow, cast[0], cast[1], 2);
         if (alive) for (const m of Object.values(moving)) for (const q of [m.near, m.far]) if (q.n) bind(u, this.lifeFrame), many(q.vao, q.idx, q.n, gl.UNSIGNED_INT);
+        gl.uniform3f(u.u_shadow, cast[0], cast[1], 1);
+        gl.uniform1f(u.u_abs, 1);
+        for (const c of seen) if (c.deck) bind(u, c), lone(), mesh(c.deck.frame);
+        gl.uniform1f(u.u_abs, 0);
         for (const c of seen) {
           if (c.holy && c.d < REACH.tree) for (const o of c.holy.list) bind(u, c), many(o.vao, props[o.kind].n, o.n, gl.UNSIGNED_INT);
           if (c.pole?.n && c.d < REACH.prop * 0.5) bind(u, c), many(c.pole.vao, props.pole.n, c.pole.n, gl.UNSIGNED_INT);
@@ -1002,7 +1318,7 @@ export function townLayer(world, treeBytes, places = []) {
       let tris = 0;
       {
         const u = use(P.body);
-        for (const c of seen) for (const o of [c.body, c.d < REACH.detail ? c.extra : null]) if (o) bind(u, c), mesh(o), (tris += o.n / 3);
+        for (const c of seen) for (const o of [c.body, c.d < REACH.detail ? c.extra : null, c.d < REACH.prop * 0.4 ? c.fence : null]) if (o) bind(u, c), mesh(o), (tris += o.n / 3);
       }
       {
         const u = use(P.prop);
@@ -1018,6 +1334,14 @@ export function townLayer(world, treeBytes, places = []) {
         }
       }
       {
+        const u = use(P.prop);
+        gl.uniform1f(u.u_abs, 1);
+        for (const c of seen) if (c.deck) bind(u, c), lone(), mesh(c.deck.frame), (tris += c.deck.frame.n / 3);
+        const w = use(P.road);
+        gl.uniform1f(w.u_lift, 0), gl.uniform1f(w.u_grow, 0), gl.uniform1f(w.u_alpha, 1), gl.uniform1f(w.u_far, 1e6);
+        for (const c of seen) if (c.deck) bind(w, c), mesh(c.deck.road);
+      }
+      {
         const u = use(P.board);
         for (const c of seen) if (c.sign?.n && c.d < REACH.board * 1.6) bind(u, c), gl.bindTexture(gl.TEXTURE_2D, c.sign.tex), mesh(c.sign);
       }
@@ -1031,6 +1355,19 @@ export function townLayer(world, treeBytes, places = []) {
           gl.uniform1f(u.u_fat, near ? 0.74 : 1);
           many(c.grove.vaos[l], trees[l].n, c.grove.n, gl.UNSIGNED_SHORT);
           tris += (trees[l].n / 3) * c.grove.n;
+        }
+        if (this.street && low < 60) {
+          u = use(P.weed);
+          for (const c of seen) {
+            if (!c.scrub || c.d > 130) continue;
+            let set = false;
+            for (const s of c.scrub.list) {
+              const d = Math.hypot(s.x - c.e[0], s.y - c.e[1]);
+              if (d > (small ? 85 : 130)) continue;
+              set || (bind(u, c), (set = true));
+              many(s.vao, weed.n, s.n, gl.UNSIGNED_SHORT), (tris += (weed.n / 3) * s.n);
+            }
+          }
         }
         u = use(P.leaf);
         for (const c of seen) if (cards(c)) bind(u, c), many(c.grove.card, leaf.n, c.grove.n, gl.UNSIGNED_SHORT), (tris += (leaf.n / 3) * c.grove.n);

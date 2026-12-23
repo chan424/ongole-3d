@@ -20,7 +20,7 @@ The map engine is [GeoLibre](https://github.com/opengeos/GeoLibre) 3.15.0.
 | **Ride to RGUKT** | Pause, change speed or slide along the route | Same |
 | **Tour** | Visits nine landmarks, ending at the campus | Same |
 
-Search finds about 1,200 places. *Evening*, *Satellite*, *Hills*, *Signs* and *Traffic* change the view.
+Search finds about 1,200 places. *Evening*, *Satellite*, *Signs* and *Traffic* change the view.
 *Live sky* matches the light and clouds to Ongole right now. *Street View* opens Google Street View at your spot in a new tab, where Google has pictures.
 **Now in Ongole** shows the current weather and air quality, recent local headlines, and food, shops, temples, hospitals and hotels near you.
 Camera markers and some place cards show real photographs.
@@ -32,7 +32,7 @@ Camera markers and some place cards show real photographs.
 
 - 57,077 building outlines come from Overture Maps (OpenStreetMap, Google and Microsoft footprints).
 - 45,202 of them have a height estimated from 2023 satellite images. The rest are drawn as one storey.
-- Roofs and ground show the real satellite photo (Esri World Imagery, about half a metre per pixel).
+- Roofs and ground show the real satellite photo (Esri World Imagery, the May 2025 release, about half a metre per pixel), shifted a few metres so that it lines up with the outlines.
 - The 199,391 trees stand where a 1 m canopy map (Meta and World Resources Institute) shows one. Their shapes are generated.
 - Walls, windows, doors, balconies, water tanks and wall colours are generated, as are road surfaces, markings, poles and wires. They are not photographs of the real places.
 - Name boards carry real names from the map data, on the building nearest to each mapped place. Goods and shutters are generated.
@@ -41,7 +41,9 @@ Camera markers and some place cards show real photographs.
 - Temples, mosques and churches get a typical roof for their kind. The Jewett church is coloured after photographs.
 - Weather and air quality are model values for the town from Open-Meteo, not a sensor on a street.
 - Headlines are chosen by keywords from publishers' feeds every six hours. Stories about crime and deaths are left out.
-- The ground is flat while walking, flying or riding.
+- Hills follow the Copernicus 30 m height model, with buildings filtered out. The plain itself, which falls only a few metres across the map, is drawn level.
+- Flyovers and bridges stand where OpenStreetMap maps them. Their heights are not surveyed: each gets the usual clearance for what it crosses, 6 to 8 m, with ramps at a normal slope. Piers and parapets are generated.
+- Compound walls, sheet and tile roofs and grass are generated: walls where there is room, grass where the photo is green.
 - The ride follows OpenStreetMap roads. Do not use it for navigation.
 
 ## How it is put together
@@ -54,7 +56,7 @@ Camera markers and some place cards show real photographs.
 | `site/assets/campus.js`, `props.js`, `geo.js` | Models of the campus, vehicles, people, poles and roofs, built in code |
 | `site/assets/traffic.js`, `live.js` | The simulated street life; weather, air and headlines |
 | `config/` | The GeoLibre project, map style and lock-down policy |
-| `scripts/` | `build_site.py` makes the site; `build_news.py` gathers headlines; `fetch_sources.py`, `build_data.py` and `build_trees.py` remake the data |
+| `scripts/` | `build_site.py` makes the site; `build_news.py` gathers headlines; `fetch_sources.py`, `build_data.py`, `build_trees.py`, `build_relief.py` and `build_shift.py` remake the data |
 
 Build it yourself with Python 3.9 or newer (no packages needed):
 
@@ -64,7 +66,7 @@ python -m http.server 8000 --directory dist
 ```
 
 The build downloads GeoLibre from PyPI and stops if its SHA-256 is not the expected one.
-To refresh the data: `pip install -r scripts/requirements.txt`, then `fetch_sources.py raw`, `build_data.py raw` and `build_trees.py raw`.
+To refresh the data: `pip install -r scripts/requirements.txt`, then `fetch_sources.py raw`, `build_data.py raw`, `build_trees.py raw`, `build_relief.py raw` and `build_shift.py`.
 
 ## Security
 
@@ -75,7 +77,8 @@ and visitors cannot change it. Only the owner can change this repository.
 
 Code: [MIT](LICENSE). Map data in `site/data/`: © OpenStreetMap contributors and Overture Maps Foundation,
 [ODbL](https://opendatacommons.org/licenses/odbl/); heights from Google Open Buildings 2.5D Temporal, CC BY 4.0;
-trees derived from High Resolution Canopy Height Maps by Meta and World Resources Institute, CC BY 4.0.
+trees derived from High Resolution Canopy Height Maps by Meta and World Resources Institute, CC BY 4.0;
+land heights derived from Copernicus GLO-30, © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA; all rights reserved.
 Satellite images are loaded live from Esri World Imagery (© Esri, Maxar, Earthstar Geographics) and are not stored here,
 apart from the screenshots above. Surface textures: [Poly Haven](https://polyhaven.com/license), CC0.
 Photographs in `site/photos/` are from Wikimedia Commons, resized; each author and licence is in `site/data/photos.json` and on the credits page.

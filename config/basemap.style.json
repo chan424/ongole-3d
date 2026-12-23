@@ -19,7 +19,7 @@
   "sat": {
    "type": "raster",
    "tiles": [
-    "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
+    "https://wayback.maptiles.arcgis.com/arcgis/rest/services/world_imagery/wmts/1.0.0/default028mm/mapserver/tile/32553/{z}/{y}/{x}"
    ],
    "tileSize": 256,
    "maxzoom": 18,

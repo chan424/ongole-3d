@@ -10,7 +10,7 @@
 <ul>
 <li><b>Building outlines</b> come from Overture Maps, which combines OpenStreetMap, Google Open Buildings and Microsoft footprints. About 57,000 are shown.</li>
 <li><b>Heights</b> are sampled from Google's Open Buildings 2.5D Temporal dataset for 2023, estimated from satellite images. About 45,000 buildings have a sampled height. The rest are drawn as one storey (3.2 m).</li>
-<li><b>Roofs and ground</b> show the real satellite photo, at about half a metre per pixel.</li>
+<li><b>Roofs and ground</b> show the real satellite photo from Esri's May 2025 release, at about half a metre per pixel. It is shifted a few metres to line up with the outlines.</li>
 <li><b>Trees</b> stand where a 1 m canopy map shows one, with its height. Their shapes are generated.</li>
 <li><b>Walls, windows, doors, balconies, water tanks and wall colours</b> are generated, as are road surfaces, markings, poles and wires. They are not photographs of the real places.</li>
 <li><b>Name boards</b> carry real names from the map data, on the building nearest to each mapped place.</li>
@@ -20,16 +20,18 @@
 <li><b>Weather and air quality</b> are model values for the town, not a sensor on a street.</li>
 <li><b>Headlines</b> are chosen by keywords from publishers' feeds every six hours. Stories about crime and deaths are left out.</li>
 <li><b>The route to campus</b> is computed from OpenStreetMap roads. Do not use it for navigation.</li>
-<li><b>Ground is flat</b> while you walk, fly or ride. Turn on Hills in Map mode to see the terrain.</li>
+<li><b>Hills</b> follow the Copernicus 30 m height model. The plain, which falls only a few metres across the map, is drawn level.</li>
+<li><b>Flyovers and bridges</b> stand where OpenStreetMap maps them. Their heights are not surveyed: each gets the usual clearance for what it crosses, 6 to 8 m. Piers and parapets are generated.</li>
+<li><b>Compound walls, sheet and tile roofs, and grass</b> are generated.</li>
 </ul>
 <h2>Sources</h2>
 <ul>
 <li>Map engine: <a href="https://github.com/opengeos/GeoLibre">GeoLibre</a> 3.15.0 (MIT) with MapLibre GL JS.</li>
 <li>Roads, water, places and buildings: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> (ODbL) and <a href="https://docs.overturemaps.org/attribution/">Overture Maps Foundation</a>.</li>
-<li>Heights: <a href="https://sites.research.google/gr/open-buildings/temporal/">Google Open Buildings 2.5D Temporal</a> (CC BY 4.0).</li>
+<li>Building heights: <a href="https://sites.research.google/gr/open-buildings/temporal/">Google Open Buildings 2.5D Temporal</a> (CC BY 4.0).</li>
 <li>Trees: derived from High Resolution Canopy Height Maps by Meta and World Resources Institute (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>).</li>
 <li>Satellite view: Esri World Imagery. © Esri, Maxar, Earthstar Geographics.</li>
-<li>Terrain: Terrain Tiles on AWS and Mapterhorn.</li>
+<li>Land heights: derived from <a href="https://dataspace.copernicus.eu/explore-data/data-collections/copernicus-contributing-missions/collections-description/COP-DEM">Copernicus GLO-30</a>, © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA; all rights reserved.</li>
 <li>Weather and air quality: <a href="https://open-meteo.com/">Open-Meteo</a> (CC BY 4.0); air quality from CAMS, the Copernicus Atmosphere Monitoring Service.</li>
 <li>Headlines: The Hindu, The New Indian Express, The Hans India, Telangana Today, News18 Telugu and TV9 Telugu. They belong to their publishers and link to them.</li>
 <li>Surface textures: <a href="https://polyhaven.com/">Poly Haven</a> (CC0).</li>
@@ -51,5 +53,5 @@
 <li><a href="https://commons.wikimedia.org/wiki/File:An_old_modelled_house_in_Ongole,_Andhra_Pradesh,_India.jpg">An old house in the town</a>, by శ్రీధర్ బబు (<a href="https://creativecommons.org/licenses/by-sa/4.0">CC BY-SA 4.0</a>)</li>
 </ul>
 <h2>Privacy</h2>
-<p>This site has no accounts, cookies set by us, analytics or forms. Satellite and terrain images load from Esri and Amazon/Mapterhorn servers, and weather from Open-Meteo. They see your IP address as any web server does. Google Maps opens only if you click one of its links.</p>
+<p>This site has no accounts, cookies set by us, analytics or forms. Satellite images load from Esri, and weather from Open-Meteo. They see your IP address as any web server does. Google Maps opens only if you click one of its links.</p>
 </main></body></html>

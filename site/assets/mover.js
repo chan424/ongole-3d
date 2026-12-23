@@ -7,7 +7,7 @@ const turn = (from, to, k) => from + ((((to - from) % 360) + 540) % 360 - 180) *
 
 export class Mover {
   constructor(map, world) {
-    Object.assign(this, { map, world, mode: null, x: 0, y: 0, alt: 1.7, bearing: 0, pitch: 82, keys: new Set(), stick: [0, 0], lift: 0, vx: 0, vy: 0, speed: 2, s: 0, paused: false, look: 0 });
+    Object.assign(this, { map, world, mode: null, x: 0, y: 0, z: 0, alt: 1.7, bearing: 0, pitch: 82, keys: new Set(), stick: [0, 0], lift: 0, vx: 0, vy: 0, speed: 2, s: 0, paused: false, look: 0 });
     this.tick = this.tick.bind(this);
   }
   setRoute(points) {
@@ -16,21 +16,21 @@ export class Mover {
     let carry = 0;
     for (let i = 1; i < points.length; i++) {
       const a = points[i - 1], b = points[i], L = metres(a, b);
-      for (let d = 4 - carry; d <= L; d += 4) even.push([a[0] + ((b[0] - a[0]) * d) / L, a[1] + ((b[1] - a[1]) * d) / L]);
+      for (let d = 4 - carry; d <= L; d += 4) even.push([0, 1, 2].map((k) => (a[k] ?? 0) + (((b[k] ?? 0) - (a[k] ?? 0)) * d) / L));
       carry = (carry + L) % 4;
     }
     this.route = even.map((_, i) => {
       const n = Math.min(4, i, even.length - 1 - i);
-      let x = 0, y = 0;
-      for (let k = -n; k <= n; k++) (x += even[i + k][0]), (y += even[i + k][1]);
-      return [x / (2 * n + 1), y / (2 * n + 1)];
+      const s = [0, 0, 0];
+      for (let k = -n; k <= n; k++) for (let c = 0; c < 3; c++) s[c] += (even[i + k][c] ?? 0) / (2 * n + 1);
+      return s;
     });
     this.length = (this.route.length - 1) * 4;
   }
   onRoute(s) {
     const t = clamp(s / 4, 0, this.route.length - 1.001), i = Math.floor(t), f = t - i;
     const a = this.route[i], b = this.route[i + 1];
-    return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
+    return [0, 1, 2].map((k) => a[k] + (b[k] - a[k]) * f);
   }
   start(mode, at) {
     this.mode = mode;
@@ -42,19 +42,29 @@ export class Mover {
       this.s = 0;
       this.alt = 4.5;
       this.pitch = 80;
-      [this.x, this.y] = this.onRoute(0);
+      this.follow(0);
       this.bearing = heading(this.onRoute(0), this.onRoute(30));
     } else {
       this.x = clamp(at.x, BOUNDS[0], BOUNDS[2]);
       this.y = clamp(at.y, BOUNDS[1], BOUNDS[3]);
       this.bearing = at.bearing ?? this.map.getBearing();
       this.alt = mode === "walk" ? 1.7 : at.alt ?? 70;
+      const g = this.world.ground(this.x, this.y), r = this.world.road(this.x, this.y, 0), deck = r && r.d < (r.p.w ?? 4) / 2 ? r.z : 0;
+      this.z = mode === "walk" ? this.world.floor(this.x, this.y, at.z ?? g + deck) ?? g + deck : g;
       this.pitch = at.pitch ?? (mode === "walk" ? 88 : 74);
     }
     this.last = performance.now();
     this.dirty = true;
     cancelAnimationFrame(this.raf);
     this.raf = requestAnimationFrame(this.tick);
+  }
+  follow(s) {
+    const [x, y, z] = this.onRoute(s);
+    Object.assign(this, { x, y, z: z + this.world.ground(x, y) });
+  }
+  /** Eye height above the plain. */
+  get up() {
+    return this.z + this.alt;
   }
   stop() {
     this.mode = null;
@@ -87,7 +97,7 @@ export class Mover {
         this.dirty = true;
       }
       if (a.t) this.look = clamp(this.look + a.t * 70 * dt, -150, 150), (this.dirty = true);
-      [this.x, this.y] = this.onRoute(this.s);
+      this.follow(this.s);
       this.bearing = turn(this.bearing, heading([this.x, this.y], this.onRoute(this.s + 26)), Math.min(1, dt * 3.2));
     } else {
       if (a.t) this.turnBy(a.t * 85 * dt, 0);
@@ -104,11 +114,14 @@ export class Mover {
       if (Math.abs(this.vx) + Math.abs(this.vy) > 0.03) {
         const nx = clamp(this.x + (this.vx * dt) / MX, BOUNDS[0], BOUNDS[2]);
         const ny = clamp(this.y + (this.vy * dt) / MY, BOUNDS[1], BOUNDS[3]);
-        const free = (x, y) => !this.world.blocked(x, y, this.alt);
+        const foot = this.mode === "walk", at = (x, y) => (foot ? this.world.floor(x, y, this.z) : this.world.ground(x, y));
+        const free = (x, y) => at(x, y) !== null && !this.world.blocked(x, y, this.alt + (foot ? this.z - this.world.ground(x, y) : 0));
         // Slide along a wall instead of stopping dead; never trap someone inside.
         if (free(nx, ny) || !free(this.x, this.y)) (this.x = nx), (this.y = ny);
         else if (free(nx, this.y)) this.x = nx;
         else if (free(this.x, ny)) this.y = ny;
+        const z = at(this.x, this.y) ?? this.z;
+        this.z += (z - this.z) * (foot ? Math.min(1, dt * 12) : Math.min(1, dt * 1.6)); // flying follows the land gently
         this.dirty = true;
       }
     }
@@ -120,7 +133,11 @@ export class Mover {
     this.raf = requestAnimationFrame(this.tick);
   }
   apply() {
-    const o = this.map.calculateCameraOptionsFromCameraLngLatAltRotation([this.x, this.y], this.alt, this.bearing + this.look, this.pitch, 0);
-    this.map.jumpTo(o);
+    // Aim at a point ahead at the height of the land here. The map draws nothing
+    // nearer than a fiftieth of that distance, so it must not grow with the hill.
+    const p = this.pitch * rad, b = (this.bearing + this.look) * rad, D = clamp(this.alt / Math.max(Math.cos(p), 0.045), 14, 3000);
+    const lng = this.x + (D * Math.sin(p) * Math.sin(b)) / MX, lat = this.y + (D * Math.sin(p) * Math.cos(b)) / MY;
+    const px = this.map.getCanvas().clientHeight / 2 / Math.tan((this.map.getVerticalFieldOfView() * rad) / 2);
+    this.map.jumpTo({ center: [lng, lat], elevation: this.up - D * Math.cos(p), zoom: Math.log2((px * 40075016.686 * Math.cos(lat * rad)) / (512 * D)), bearing: this.bearing + this.look, pitch: this.pitch, roll: 0 });
   }
 }

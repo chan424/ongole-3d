@@ -51,7 +51,10 @@ if (!document.createElement("canvas").getContext("webgl2")) {
 }
 
 async function boot() {
+  const extra = Promise.all([json("data/shift.json").catch(() => null), json("data/land.json").catch(() => null)]);
+  const land = world.addRelief(url("data/relief")).catch((err) => console.warn("relief:", err.message)); // flat without it
   const [e, marks, list, shots, route, roads, buildings, trees] = await Promise.all([engine, json("data/landmarks.json"), json("data/places.json"), json("data/photos.json").catch(() => []), json("data/route.json"), json("data/roads.json"), json("data/buildings.json"), fetch(url("data/trees.bin")).then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null)]);
+  await land;
   performance.mark("ready:data");
   ({ map, app } = e);
   window.ongole3d = { map, world, get mover() { return mover; }, get town() { return town; } }; // handy in the console
@@ -71,10 +74,11 @@ async function boot() {
 
   performance.mark("ready:layers");
   mover = new Mover(map, world);
-  mover.setRoute(route.features[0].geometry.coordinates);
+  const way = route.features[0];
+  mover.setRoute(way.geometry.coordinates.map((p, i) => [...p, way.properties.z?.[i] ?? 0]));
   mover.onmove = moved;
-  town = townLayer(world, trees, places);
-  await terrain(hills);
+  const [shift, landmap] = await extra;
+  town = townLayer(world, trees, places, { shift: shift ?? {}, rails: (landmap?.features ?? []).filter((f) => f.properties.k === "rail").map((f) => f.geometry.coordinates), way: way.geometry.coordinates });
   // GeoLibre rebuilds layers when its project state changes, so re-check ours.
   const keep = () => {
     if (!map.getLayer(town.id)) map.addLayer(town);
@@ -104,7 +108,7 @@ async function boot() {
     w.addEventListener("blur", () => mover.keys.clear());
   }
   moved();
-  if (!map.loaded()) await Promise.race([new Promise((r) => map.once("idle", r)), sleep(9000)]);
+  if (!map.loaded()) await Promise.race([new Promise((r) => map.once("idle", r)), sleep(4500)]);
   clearTimeout(slow);
   clearInterval(dead);
   performance.mark("ready:shown");
@@ -145,13 +149,10 @@ function ground() {
   }
   map.triggerRepaint();
 }
-/** GeoLibre's plain volumes stand in where ours do not draw: with Hills on. */
+/** Our own town replaces GeoLibre's plain volumes. */
 function plain() {
-  const s = hills && !(mode === "walk" || mode === "ride" || mode === "fly") ? "visible" : "none";
-  for (const l of map.getStyle().layers) if (l.type === "fill-extrusion" && (l.layout?.visibility ?? "visible") !== s) map.setLayoutProperty(l.id, "visibility", s);
+  for (const l of map.getStyle().layers) if (l.type === "fill-extrusion" && l.layout?.visibility !== "none") map.setLayoutProperty(l.id, "visibility", "none");
 }
-let hills = false;
-const terrain = (on) => app.setTerrainEnabled?.(on);
 
 // --------------------------------------------------------------------- signs
 const signs = [];
@@ -300,7 +301,7 @@ function moved() {
     placeSigns();
     const street = mode === "walk" || mode === "fly" || mode === "ride";
     const at = street ? [mover.x, mover.y] : map.getCenter().toArray();
-    town.eye = street ? [mover.x, mover.y, mover.alt] : null;
+    town.eye = street ? [mover.x, mover.y, mover.up] : null;
     $("n-tr").href = google.traffic(...at);
     $("needle").parentNode.style.transform = `rotate(${-map.getBearing()}deg)`;
     if (street) paintMini();
@@ -355,8 +356,6 @@ function ui(m) {
   $("ridebar").hidden = m !== "ride";
   $("pad").hidden = !(touch && (m === "walk" || m === "fly"));
   $("lift").hidden = !(touch && m === "fly");
-  document.querySelector('[data-act="hills"]').disabled = street;
-    plain();
   ground();
   document.querySelector('[data-act="satellite"]').disabled = m === "walk" || m === "ride" || m === "fly";
   help(m);
@@ -373,7 +372,7 @@ async function go(m, at) {
   if (m === "tour") return leaveStreet(from, null).then(tour);
   if (m === "map") return leaveStreet(from, null);
   const wasStreet = from === "walk" || from === "fly" || from === "ride";
-  let start = at ?? (wasStreet ? { x: mover.x, y: mover.y, bearing: mover.bearing + mover.look } : null);
+  let start = at ?? (wasStreet ? { x: mover.x, y: mover.y, z: mover.z, bearing: mover.bearing + mover.look } : null);
   if (!start) {
     const c = map.getCenter();
     start = { x: c.lng, y: c.lat, bearing: map.getBearing() };
@@ -382,8 +381,8 @@ async function go(m, at) {
   ui(m);
   if (m === "ride") rideButton("Pause");
   await blink(() => {
-    terrain(false);
     map.setMaxBounds(null);
+    map.setCenterClampedToGround(false);
     map.setMaxZoom(25);
     map.setMaxPitch(100);
     map.setVerticalFieldOfView(m === "fly" ? 45 : 55);
@@ -407,10 +406,10 @@ async function leaveStreet(from, view) {
   mover.stop();
   await blink(() => {
     map.setVerticalFieldOfView(36.87);
-    map.jumpTo(view ?? { center: at, zoom: 16.4, pitch: 60, bearing });
+    map.setCenterClampedToGround(true);
+    map.jumpTo({ elevation: 0, ...(view ?? { center: at, zoom: 16.4, pitch: 60, bearing }) });
     map.setMaxZoom(20);
     map.setMaxBounds([BOUNDS[0] - 0.05, BOUNDS[1] - 0.05, BOUNDS[2] + 0.05, BOUNDS[3] + 0.05]);
-    terrain(hills);
   });
 }
 const flyTo = (o) => (calm ? map.jumpTo(o) : map.flyTo({ duration: 3200, essential: true, ...o }));
@@ -717,7 +716,6 @@ const toggle = (b) => {
 const ACT = {
   evening: (b) => ((night = toggle(b)), light()),
   satellite: (b) => ((photo = toggle(b)), ground()),
-  hills: (b) => (terrain((hills = toggle(b))), plain()),
   signs: (b) => (($("signs").hidden = !toggle(b)), placeSigns()),
   life: (b) => ((town.life = toggle(b)), map.triggerRepaint()),
   live: (b) => {

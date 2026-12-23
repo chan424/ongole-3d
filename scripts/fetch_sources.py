@@ -127,12 +127,22 @@ def canopy():
     print("canopy.npz", c.shape)
 
 
+def land():
+    """Copernicus GLO-30 height tiles, for the hills."""
+    (RAW / "dem").mkdir(exist_ok=True)
+    for lng in (79, 80):
+        name = f"Copernicus_DSM_COG_10_N15_00_E{lng:03d}_00_DEM"
+        if not (RAW / "dem" / f"{name}.tif").exists():
+            (RAW / "dem" / f"{name}.tif").write_bytes(get(f"https://copernicus-dem-30m.s3.amazonaws.com/{name}/{name}.tif"))
+
+
 if __name__ == "__main__":
     with ThreadPoolExecutor(4) as pool:
         jobs = [
             pool.submit(osm),
             pool.submit(heights),
             pool.submit(canopy),
+            pool.submit(land),
             pool.submit(overture, "buildings", "building", "class, subtype, names.primary as name, ST_AsGeoJSON(geometry) g", "buildings.parquet"),
             pool.submit(overture, "places", "place", "* exclude (geometry), ST_X(geometry) x, ST_Y(geometry) y", "places.parquet"),
         ]

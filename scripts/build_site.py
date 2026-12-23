@@ -14,7 +14,7 @@ SHA256 = "409b98f0d6c631683bc4348f6f64673cb79041ca5a1f2bab1a15b803f965f50c"
 PREFIX = "geolibre/static/app/"
 # Engines this viewer never starts: SQL, AI, Python, geoprocessing, Cesium.
 SKIP = re.compile(r"^(cesium/|pyodide/|whitebox-|assets/(duckdb-|geolibre-cli-|geolibre_wasm|ort-wasm).*\.wasm$)")
-IMAGERY = "https://server.arcgisonline.com"
+IMAGERY = "https://wayback.maptiles.arcgis.com"
 TERRAIN = "https://s3.amazonaws.com https://tiles.mapterhorn.com"
 APP_CSP = ("default-src 'self'; script-src 'self' blob: 'unsafe-eval' 'wasm-unsafe-eval'; worker-src 'self' blob:; "
            "style-src 'self' 'unsafe-inline'; font-src 'self' data:; "
