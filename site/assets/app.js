@@ -36,13 +36,13 @@ const dead = setInterval(() => {
 }, 1000);
 
 const engine = new Promise((resolve) => (window.ongoleExplorerReady = resolve)).then((e) => (performance.mark("ready:engine"), e));
-const project = `?url=${encodeURIComponent(url("data/ongole.geolibre.json"))}`;
+const project = (name) => `?url=${encodeURIComponent(url(`data/${name}.geolibre.json`))}`;
 if (!document.createElement("canvas").getContext("webgl2")) {
   clearInterval(dead);
   fail("This browser cannot show 3D maps. Try a current version of Chrome, Edge, Firefox or Safari.");
 } else {
-  $("map").src = `app/index.html${project}&maponly&theme=light`;
-  $("open").href = `app/index.html${project}&layout=viewer&theme=light`;
+  $("map").src = `app/index.html${project("explore")}&maponly&theme=light`;
+  $("open").href = `app/index.html${project("ongole")}&layout=viewer&theme=light`;
   boot().catch((e) => {
     console.error(e);
     clearInterval(dead);
@@ -67,8 +67,8 @@ async function boot() {
   performance.mark("ready:index");
   // GeoLibre adds the project's layers after the map exists.
   const drawn = performance.now();
-  while (!map.getStyle()?.layers?.some((l) => l.type === "fill-extrusion")) {
-    if (performance.now() - drawn > 45000) throw new Error("buildings layer missing");
+  while (!map.getStyle()?.layers?.some((l) => l.id === "layer-route-line")) {
+    if (performance.now() - drawn > 45000) throw new Error("route layer missing");
     await sleep(80);
   }
 
@@ -813,4 +813,12 @@ function restore() {
   if (m === "map") map.jumpTo({ center: [x, y], bearing, pitch: Math.min(85, Math.max(0, pitch)), zoom: last });
   else if (m === "walk" || m === "fly") go(m, { exact: true, x, y, bearing, pitch: Math.min(85, Math.max(25, pitch)), alt: Math.min(900, Math.max(6, last)) });
 }
+// Hand the graphics memory back at once when the page is left or reloaded.
+addEventListener("pagehide", (e) => {
+  if (e.persisted || !town) return;
+  map.getCanvas().getContext("webgl2")?.getExtension("WEBGL_lose_context")?.loseContext();
+  town.free();
+  world.walls.clear();
+  $("map").remove();
+});
 addEventListener("resize", () => map && (measure(), rest(), moved()));

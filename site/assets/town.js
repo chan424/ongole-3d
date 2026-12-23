@@ -822,6 +822,8 @@ export function townLayer(world, treeBytes, places = [], { shift = {}, rails = [
     const g = cv.getContext("2d");
     g.drawImage(img, 0, 0);
     const px = g.getImageData(0, 0, 512, img.height);
+    img.close();
+    cv.width = cv.height = 0;
     gl.activeTexture(gl.TEXTURE2);
     gl.bindTexture(gl.TEXTURE_2D_ARRAY, mats);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
@@ -844,7 +846,7 @@ export function townLayer(world, treeBytes, places = [], { shift = {}, rails = [
     flying++;
     got.catch(() => kept.delete(k)).finally(() => flying--);
     kept.set(k, got);
-    if (kept.size > (small ? 90 : 220)) kept.delete([...kept.keys()].find((k) => !k.startsWith("12/"))); // the coarse ones stay
+    if (kept.size > (small ? 60 : 140)) kept.delete([...kept.keys()].find((k) => !k.startsWith("12/"))); // the coarse ones stay
     return got;
   }
   /** One light picture of the whole town, so that no place is ever blank. */
@@ -888,6 +890,7 @@ export function townLayer(world, treeBytes, places = [], { shift = {}, rails = [
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, cv);
+    cv.width = cv.height = 0; // up to 4 MB each: do not wait for the browser to tidy up
     gl.generateMipmap(gl.TEXTURE_2D);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
@@ -1014,6 +1017,11 @@ export function townLayer(world, treeBytes, places = [], { shift = {}, rails = [
       gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
       sharpen(gl.TEXTURE_2D_ARRAY);
       for (const c of cells.values()) c.body = c.extra = c.road = c.way = c.deck = c.apron = c.fence = c.scrub = c.grove = c.tex = c.pole = c.sign = c.holy = null, (c.level = 0);
+    },
+    /** Let go of everything large when the page is left. */
+    free() {
+      for (const t of kept.values()) t.then((b) => b.close?.(), () => {});
+      kept.clear(), cells.clear();
     },
     onRemove() {
       for (const c of cells.values()) {

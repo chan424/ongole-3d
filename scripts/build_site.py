@@ -114,6 +114,9 @@ for name in ("ongole.geolibre.json", "basemap.style.json"):
             layer["geojson"] = json.loads((ROOT / "site" / "data" / f"{layer['id']}.json").read_text(encoding="utf-8"))
     out = DIST / "data" / name
     out.write_text(json.dumps(doc, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    if name == "ongole.geolibre.json":  # the explorer page draws the buildings itself, so GeoLibre need not hold them too
+        doc["layers"] = [layer for layer in doc["layers"] if layer.get("id") != "buildings"]
+        (DIST / "data" / "explore.geolibre.json").write_text(json.dumps(doc, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
 
 places = json.loads((DIST / "data" / "places.json").read_text(encoding="utf-8"))
 (DIST / "data" / "areas.json").write_text(json.dumps({"type": "FeatureCollection", "features": [
