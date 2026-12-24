@@ -24,13 +24,7 @@
     "https://wayback-b.maptiles.arcgis.com/arcgis/rest/services/world_imagery/wmts/1.0.0/default028mm/mapserver/tile/32553/{z}/{y}/{x}"
    ],
    "tileSize": 256,
-   "maxzoom": 16,
-   "bounds": [
-    79.9,
-    15.4,
-    80.17,
-    15.61
-   ],
+   "maxzoom": 18,
    "attribution": "Imagery © Esri, Maxar, Earthstar Geographics"
   },
   "roads": {

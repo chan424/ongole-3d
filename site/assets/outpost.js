@@ -1,0 +1,213 @@
+// Draws the RK Valley, Nuzvid and Srikakulam campuses on the satellite map,
+// and walks those grounds at street level.
+import { buildCampus, CAMPUSES, toLngLat, toLocal } from "./campuses.js";
+
+const VS = `#version 300 es
+uniform mat4 u_m; in vec3 a_pos; in vec4 a_nm; in vec4 a_col;
+out vec3 v_n; out vec4 v_c; out vec3 v_p;
+void main(){ v_p=a_pos; v_n=a_nm.xyz/127.; v_c=a_col; gl_Position=u_m*vec4(a_pos,1.); }`;
+const FS = `#version 300 es
+precision highp float; in vec3 v_n; in vec4 v_c; in vec3 v_p; out vec4 o;
+uniform vec3 u_sun; uniform float u_night; uniform vec3 u_fog;
+void main(){
+  vec3 n=normalize(v_n); if(!gl_FrontFacing) n=-n;
+  float d=max(dot(n, normalize(u_sun)),0.);
+  vec3 day=v_c.rgb*(0.42+0.62*d);
+  vec3 eve=v_c.rgb*(0.2+0.38*d)*vec3(1.05,.74,.5);
+  vec3 c=mix(day,eve,u_night);
+  float shade=v_c.a>0.9?1.:0.72;
+  o=vec4(mix(c,u_fog,0.04)*shade,1.);
+}`;
+
+function compile(gl, type, src) {
+  const s = gl.createShader(type);
+  gl.shaderSource(s, src);
+  gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+  return s;
+}
+
+const mercX = (lng) => (lng + 180) / 360;
+const mercY = (lat) => (1 - Math.asinh(Math.tan((lat * Math.PI) / 180)) / Math.PI) / 2;
+
+function pack(id) {
+  const built = buildCampus(id);
+  const { origin } = built.meta;
+  const mpu = 1 / (40075016.686 * Math.cos((origin[1] * Math.PI) / 180));
+  const ox = mercX(origin[0]), oy = mercY(origin[1]);
+  const src = new Float32Array(built.geo.b, 0, built.geo.n * 5);
+  const raw = new Uint8Array(built.geo.b, 0, built.geo.n * 20);
+  const out = new Uint8Array(built.geo.n * 20);
+  const f = new Float32Array(out.buffer);
+  const s = new Int8Array(out.buffer);
+  const u = new Uint8Array(out.buffer);
+  for (let i = 0; i < built.geo.n; i++) {
+    const x = src[i * 5], y = src[i * 5 + 1], z = src[i * 5 + 2];
+    f[i * 5] = ox + x * mpu;
+    f[i * 5 + 1] = oy - y * mpu;
+    f[i * 5 + 2] = z * mpu;
+    const o = i * 20;
+    s[o + 12] = raw[o + 12];
+    s[o + 13] = -raw[o + 13];
+    s[o + 14] = raw[o + 14];
+    s[o + 15] = raw[o + 15];
+    u[o + 16] = raw[o + 16];
+    u[o + 17] = raw[o + 17];
+    u[o + 18] = raw[o + 18];
+    u[o + 19] = raw[o + 19];
+  }
+  return { ...built, verts: out, index: new Uint32Array(built.geo.i), mpu, ox, oy };
+}
+
+export function outpostLayer() {
+  let gl, map, prog, u, meshes = {}, active = null;
+  const layer = {
+    id: "rgukt-outposts",
+    type: "custom",
+    renderingMode: "3d",
+    night: 0,
+    sun: [0.35, 0.25, 0.9],
+    fog: [0.75, 0.82, 0.88],
+    on: true,
+    show(id) {
+      active = id && id !== "ongole" ? id : null;
+      map?.triggerRepaint();
+    },
+    onAdd(m, g) {
+      map = m;
+      gl = g;
+      prog = gl.createProgram();
+      gl.attachShader(prog, compile(gl, gl.VERTEX_SHADER, VS));
+      gl.attachShader(prog, compile(gl, gl.FRAGMENT_SHADER, FS));
+      gl.bindAttribLocation(prog, 0, "a_pos");
+      gl.bindAttribLocation(prog, 1, "a_nm");
+      gl.bindAttribLocation(prog, 2, "a_col");
+      gl.linkProgram(prog);
+      if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
+      u = {
+        m: gl.getUniformLocation(prog, "u_m"),
+        sun: gl.getUniformLocation(prog, "u_sun"),
+        night: gl.getUniformLocation(prog, "u_night"),
+        fog: gl.getUniformLocation(prog, "u_fog"),
+      };
+    },
+    mesh(id) {
+      if (meshes[id]) return meshes[id];
+      const packed = pack(id);
+      const vao = gl.createVertexArray();
+      gl.bindVertexArray(vao);
+      const vb = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, vb);
+      gl.bufferData(gl.ARRAY_BUFFER, packed.verts, gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(0);
+      gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 20, 0);
+      gl.enableVertexAttribArray(1);
+      gl.vertexAttribPointer(1, 4, gl.BYTE, false, 20, 12);
+      gl.enableVertexAttribArray(2);
+      gl.vertexAttribPointer(2, 4, gl.UNSIGNED_BYTE, true, 20, 16);
+      const ib = gl.createBuffer();
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, packed.index, gl.STATIC_DRAW);
+      gl.bindVertexArray(null);
+      return (meshes[id] = { vao, n: packed.index.length, solids: packed.solids, meta: packed.meta });
+    },
+    solids(id) {
+      return this.mesh(id).solids;
+    },
+    render(_, args) {
+      if (!this.on || !active || !CAMPUSES[active]) return;
+      const mesh = this.mesh(active);
+      const raw = args?.defaultProjectionData?.mainMatrix ?? args;
+      const M = raw instanceof Float32Array ? raw : new Float32Array(raw);
+      gl.useProgram(prog);
+      gl.bindVertexArray(mesh.vao);
+      gl.uniformMatrix4fv(u.m, false, M);
+      gl.uniform3fv(u.sun, this.sun);
+      gl.uniform1f(u.night, this.night);
+      gl.uniform3fv(u.fog, this.fog);
+      gl.enable(gl.DEPTH_TEST);
+      gl.depthFunc(gl.LEQUAL);
+      gl.disable(gl.CULL_FACE);
+      gl.drawElements(gl.TRIANGLES, mesh.n, gl.UNSIGNED_INT, 0);
+      gl.bindVertexArray(null);
+    },
+  };
+  return layer;
+}
+
+export class CampusWalk {
+  constructor(map, layer) {
+    this.map = map;
+    this.layer = layer;
+    this.keys = new Set();
+    this.stick = [0, 0];
+    this.running = false;
+    this.id = null;
+  }
+  start(id, at) {
+    this.id = id;
+    const meta = CAMPUSES[id];
+    const spot = at ?? meta.spawn;
+    this.lng = spot[0];
+    this.lat = spot[1];
+    this.bearing = 0;
+    this.look = 0;
+    this.pitch = 78;
+    this.running = true;
+    this.last = performance.now();
+    this.place();
+    const tick = (now) => {
+      if (!this.running) return;
+      this.step(Math.min(0.2, (now - this.last) / 1000));
+      this.last = now;
+      this.raf = requestAnimationFrame(tick);
+    };
+    this.raf = requestAnimationFrame(tick);
+  }
+  stop() {
+    this.running = false;
+    cancelAnimationFrame(this.raf);
+    this.keys.clear();
+    this.stick = [0, 0];
+  }
+  turnBy(dx, dy) {
+    this.look = Math.max(-80, Math.min(80, this.look + dx));
+    this.pitch = Math.max(55, Math.min(85, this.pitch + dy));
+    this.place();
+  }
+  blocked(lng, lat) {
+    const meta = CAMPUSES[this.id];
+    const [x, y] = toLocal(meta.origin, lng, lat);
+    return this.layer.solids(this.id).some((b) => Math.abs(x - b.x) < b.w / 2 + 0.6 && Math.abs(y - b.y) < b.d / 2 + 0.6);
+  }
+  step(dt) {
+    const on = (...k) => (k.some((c) => this.keys.has(c)) ? 1 : 0);
+    let f = on("KeyW", "ArrowUp") - on("KeyS", "ArrowDown") + this.stick[1];
+    let s = on("KeyD", "ArrowRight") - on("KeyA", "ArrowLeft") + this.stick[0];
+    const run = on("ShiftLeft", "ShiftRight") ? 2.1 : 1;
+    if (f || s) {
+      const len = Math.hypot(f, s) || 1;
+      f /= len;
+      s /= len;
+      const yaw = ((this.bearing + this.look) * Math.PI) / 180;
+      const speed = 7.2 * run * dt;
+      const east = (Math.sin(yaw) * f + Math.cos(yaw) * s) * speed;
+      const north = (Math.cos(yaw) * f - Math.sin(yaw) * s) * speed;
+      const meta = CAMPUSES[this.id];
+      const next = toLngLat(meta.origin, ...toLocal(meta.origin, this.lng, this.lat).map((v, i) => v + (i ? north : east)));
+      if (!this.blocked(next[0], this.lat)) this.lng = next[0];
+      if (!this.blocked(this.lng, next[1])) this.lat = next[1];
+      this.place();
+      this.onmove?.();
+    }
+  }
+  place() {
+    this.map.jumpTo({
+      center: [this.lng, this.lat],
+      zoom: 18.15,
+      pitch: this.pitch,
+      bearing: this.bearing + this.look,
+      elevation: 1.7,
+    });
+  }
+}

@@ -159,11 +159,12 @@ button{cursor:pointer;border:0;background:none;padding:0;touch-action:manipulati
   .view button{font-size:14px;padding:9px 11px 6px}
   .modes{left:0;right:0;bottom:0;transform:none;border-radius:0;padding:5px 5px calc(5px + var(--sb));justify-content:space-between}
   .modes button{flex:1 1 auto;padding:13px 6px 9px;font-size:15px;font-stretch:80%}
-  .stone{bottom:calc(68px + var(--sb));width:72px;height:88px;border-radius:36px 36px 5px 5px}
-  .stone .cap{padding-top:17px;font-size:14px}.stone b{font-size:22px}.stone .km{padding-top:7px}
-  #mini{left:94px;bottom:calc(112px + var(--sb));width:84px;height:84px}
-  .compass{bottom:calc(122px + var(--sb))}
-  .credit{bottom:calc(68px + var(--sb));font-size:12px}
+  .stone{bottom:calc(78px + var(--sb));width:68px;height:82px;border-radius:34px 34px 5px 5px}
+  .stone .cap{padding-top:16px;font-size:13px}.stone b{font-size:20px}.stone .km{padding-top:6px}
+  #mini{left:90px;bottom:calc(128px + var(--sb));width:78px;height:78px}
+  .compass{bottom:calc(168px + var(--sb));right:10px}
+  .credit{left:86px;right:58px;bottom:calc(78px + var(--sb));align-items:flex-end;font-size:11px;max-width:none}
+  .credit span{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .card{top:auto;bottom:calc(166px + var(--sb));width:calc(100vw - 86px)}
   .ridebar,.help{bottom:calc(208px + var(--sb))}
   [data-mode=ride] .card{bottom:calc(272px + var(--sb))}
