@@ -6,6 +6,7 @@ import { sun, weather, news, ago } from "./live.js";
 import { outpostLayer, CampusWalk } from "./outpost.js";
 import { CAMPUSES, allCampusMarks, campusMarks } from "./campuses.js";
 import { airQuality, aqiBand, airBlobs, peopleBlobs, paintHeat, istHour, SITES } from "./heat.js";
+import { loadStreetView, createStreetView, streetViewPlaces } from "./streetview.js";
 
 const $ = (id) => document.getElementById(id);
 const CAMPUS = [79.969, 15.5377];
@@ -29,6 +30,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const world = new World();
 let map, app, mover, town, landmarks = [], places = [], photos = [], mode = "map", card = null, night = false, tourRun = 0;
 let tod = "noon", region = "ongole", outpost = null, walker = null, airOn = false, peopleOn = false, airNow = null, heatTimer = 0;
+let sv = null, svPlaces = [];
 const campusPlaces = allCampusMarks();
 
 // ------------------------------------------------------------------ loading
@@ -69,11 +71,11 @@ if (!document.createElement("canvas").getContext("webgl2")) {
 async function boot() {
   const extra = Promise.all([json("data/shift.json").catch(() => null), json("data/land.json").catch(() => null)]);
   const land = world.addRelief(url("data/relief")).catch((err) => console.warn("relief:", err.message)); // flat without it
-  const [e, marks, list, shots, route, roads, buildings, trees] = await Promise.all([engine, json("data/landmarks.json"), json("data/places.json"), json("data/photos.json").catch(() => []), json("data/route.json"), json("data/roads.json"), json("data/buildings.json"), fetch(url("data/trees.bin")).then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null)]);
+  const [e, marks, list, shots, route, roads, buildings, trees, svRoute] = await Promise.all([engine, json("data/landmarks.json"), json("data/places.json"), json("data/photos.json").catch(() => []), json("data/route.json"), json("data/roads.json"), json("data/buildings.json"), fetch(url("data/trees.bin")).then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null), loadStreetView(json).catch((err) => (console.warn("street view:", err.message), null))]);
   await land;
   performance.mark("ready:data");
   ({ map, app } = e);
-  if (location.hostname === "localhost" || location.hostname === "127.0.0.1") window.ongole3d = { map, world, get mover() { return mover; }, get town() { return town; }, get outpost() { return outpost; }, get region() { return region; }, heat: () => ({ airOn, peopleOn, region }) };
+  if (location.hostname === "localhost" || location.hostname === "127.0.0.1") window.ongole3d = { map, world, get mover() { return mover; }, get town() { return town; }, get outpost() { return outpost; }, get region() { return region; }, get sv() { return sv; }, heat: () => ({ airOn, peopleOn, region }) };
   landmarks = marks.features.map((f) => ({ ...f.properties, at: f.geometry.coordinates }));
   places = list;
   photos = shots;
@@ -102,6 +104,8 @@ async function boot() {
   const keep = () => {
     if (!map.getLayer(town.id)) map.addLayer(town);
     if (outpost && !map.getLayer(outpost.id)) map.addLayer(outpost);
+    sv?.ensureLayers();
+    sv?.showRoute(region === "ongole");
     const order = map.getLayersOrder(); // unlike getStyle(), this lists our own layer
     if (order.indexOf("area-name") < Math.max(order.indexOf(town.id), order.indexOf("layer-route-line"))) for (const id of LABELS) map.moveLayer(id);
     plain();
@@ -116,13 +120,32 @@ async function boot() {
   own.textContent = ".maplibregl-control-container{display:none}";
   $("map").contentDocument.head.append(own);
   sky();
+  if (svRoute) {
+    svPlaces = streetViewPlaces(svRoute);
+    sv = createStreetView({
+      map,
+      url,
+      route: svRoute,
+      flyTo,
+      onOpen: () => (stopTour(), showCard(null), openNow(false), mode !== "map" && go("map")),
+      onClose: () => moved(),
+    });
+    sv.ensureLayers();
+  }
   makeSigns();
   drawMini();
   liveNow();
   map.on("move", moved);
   map.on("move", drawHeat);
   measure();
-  map.on("click", (ev) => mode === "map" && showCard({ name: streetAt(ev.lngLat.lng, ev.lngLat.lat) || "This spot", note: world.area(ev.lngLat.lng, ev.lngLat.lat), at: [ev.lngLat.lng, ev.lngLat.lat] }));
+  map.on("click", (ev) => {
+    if (mode !== "map") return;
+    if (region === "ongole") {
+      const i = sv?.hit(ev);
+      if (i != null) return sv.start(i);
+    }
+    showCard({ name: streetAt(ev.lngLat.lng, ev.lngLat.lat) || "This spot", note: world.area(ev.lngLat.lng, ev.lngLat.lat), at: [ev.lngLat.lng, ev.lngLat.lat] });
+  });
   addEventListener("wheel", zoomMap, { passive: false });
   for (const w of [window, $("map").contentWindow]) {
     w.addEventListener("wheel", (ev) => ev.ctrlKey && ev.preventDefault(), { passive: false });
@@ -142,6 +165,7 @@ async function boot() {
   $("load").classList.add("done");
   setTimeout(() => ($("load").hidden = true), 700);
   restore();
+  restoreStreet();
 }
 
 // ------------------------------------------------------------ light and layers
@@ -369,6 +393,7 @@ function moved() {
   requestAnimationFrame(() => {
     queued = false;
     placeSigns();
+    sv?.placePins();
     const street = mode === "walk" || mode === "fly" || mode === "ride";
     const at = street ? (region === "ongole" ? [mover.x, mover.y] : [walker.lng, walker.lat]) : map.getCenter().toArray();
     town.eye = street && region === "ongole" ? [mover.x, mover.y, mover.up] : null;
@@ -502,7 +527,18 @@ async function leaveStreet(from, view) {
   });
 }
 const flyTo = (o) => (calm ? map.jumpTo(o) : map.flyTo({ duration: 3200, essential: true, ...o }));
+async function openStreetView(at) {
+  if (!sv) return;
+  if (region !== "ongole") await setRegion("ongole", false);
+  if (mode !== "map") await go("map");
+  if (Number.isInteger(at)) return sv.start(at);
+  const c = map.getCenter();
+  const i = sv.nearest(c.lng, c.lat);
+  const f = sv.route.frames[i];
+  sv.start(metres([c.lng, c.lat], [f.lng, f.lat]) < 900 ? i : 0);
+}
 async function visit(p, view = {}) {
+  if (p.sv != null) return openStreetView(p.sv);
   const dest = p.region ?? (p.at && (p.at[0] < BOUNDS[0] || p.at[0] > BOUNDS[2] || p.at[1] < BOUNDS[1] || p.at[1] > BOUNDS[3]) ? region : "ongole");
   if (dest !== region) await setRegion(dest, false);
   if (region !== "ongole") {
@@ -694,7 +730,7 @@ function search(q) {
   const box = $("results");
   if (!q) return closeSearch();
   const words = q.split(/\s+/);
-  const all = [...campusPlaces.map((l) => ({ ...l, boost: 6, extra: `${l.te ?? ""} ${(l.aliases ?? []).join(" ")}` })), ...landmarks.map((l) => ({ ...l, boost: 3, extra: l.te })), ...places.map(([name, group, x, y]) => ({ name, group, at: [x, y], boost: group === "Area" ? 1 : 0 }))];
+  const all = [...svPlaces, ...campusPlaces.map((l) => ({ ...l, boost: 6, extra: `${l.te ?? ""} ${(l.aliases ?? []).join(" ")}` })), ...landmarks.map((l) => ({ ...l, boost: 3, extra: l.te })), ...places.map(([name, group, x, y]) => ({ name, group, at: [x, y], boost: group === "Area" ? 1 : 0 }))];
   hits = all
     .map((p) => {
       const n = `${p.name} ${p.extra ?? ""} ${p.group ?? ""}`.toLowerCase();
@@ -743,6 +779,7 @@ function choose(i) {
   $("q").value = p.name;
   $("q").blur();
   stopTour();
+  if (p.sv != null) return openStreetView(p.sv);
   visit({ ...p, note: p.note ?? [p.group === "Area" ? "" : p.group, world.area(...p.at)].filter(Boolean).join(", ") });
 }
 $("q").oninput = (e) => map && search(e.target.value);
@@ -761,6 +798,7 @@ $("q").onkeydown = (e) => {
 // ------------------------------------------------------------------ controls
 const MOVE = /^(Key[WASDQE]|Arrow(Up|Down|Left|Right)|Space|Shift(Left|Right))$/;
 function keydown(e) {
+  if (sv?.key(e)) return;
   if (e.key === "Escape" && mode !== "map") return void go("map");
   if (region !== "ongole" && mode === "walk" && walker) {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -852,6 +890,7 @@ const ACT = {
   },
   menu: (b) => b.setAttribute("aria-expanded", String($("view").classList.toggle("open"))),
   now: () => openNow($("now").hidden),
+  sv: () => openStreetView(),
   streetview: () => {
     const street = mode === "walk" || mode === "fly" || mode === "ride", c = map.getCenter();
     const here = street && region === "ongole" ? [mover.x, mover.y, mover.bearing + mover.look] : [c.lng, c.lat, map.getBearing()];
@@ -901,6 +940,11 @@ function restore() {
   if (x < BOUNDS[0] || x > BOUNDS[2] || y < BOUNDS[1] || y > BOUNDS[3]) return;
   if (m === "map") map.jumpTo({ center: [x, y], bearing, pitch: Math.min(85, Math.max(0, pitch)), zoom: last });
   else if (m === "walk" || m === "fly") go(m, { exact: true, x, y, bearing, pitch: Math.min(85, Math.max(25, pitch)), alt: Math.min(900, Math.max(6, last)) });
+}
+function restoreStreet() {
+  const m = location.hash.slice(1).split("/")[0];
+  const n = Number(location.hash.slice(1).split("/")[1]);
+  if (m === "sv" && Number.isInteger(n) && n >= 1 && n <= 56) openStreetView(n - 1);
 }
 // Hand the graphics memory back at once when the page is left or reloaded.
 addEventListener("pagehide", (e) => {
@@ -971,6 +1015,9 @@ function showOngole(on) {
   $("stone").hidden = false;
   document.querySelector('[data-act="satellite"]').hidden = false;
   document.querySelector('[data-act="streetview"]').hidden = false;
+  document.querySelector('[data-act="sv"]').hidden = !on;
+  $("sv-entry").hidden = !on;
+  sv?.showRoute(on);
   for (const b of $("fly").querySelectorAll("button")) b.hidden = !on && b.dataset.fly !== "walk-campus" && b.dataset.fly !== "campus";
   $("fly").querySelector('[data-fly="campus"]').textContent = on ? "RGUKT Ongole" : CAMPUSES[region]?.name ?? "Campus";
   $("fly").querySelector('[data-fly="walk-campus"]').hidden = false;
@@ -997,6 +1044,7 @@ async function setRegion(id, fly = true) {
   for (const b of $("switch").children) b.setAttribute("aria-pressed", String(b.dataset.region === id));
   clearHeat();
   walker?.stop();
+  sv?.close();
   if (mode !== "map") {
     mover?.stop();
     ui("map");

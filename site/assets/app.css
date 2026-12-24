@@ -93,6 +93,36 @@ button{cursor:pointer;border:0;background:none;padding:0;touch-action:manipulati
 .card figure button{position:absolute;right:8px;top:8px;background:#fff;border-radius:5px;padding:6px 10px 3px;font-size:14px;box-shadow:0 2px 8px #0004}
 .card a{color:var(--deep)}
 .card .out{display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:11px;font-size:15px}
+.sv-entry{display:block;width:100%;margin-top:9px;padding:9px 12px 7px;border-radius:6px;background:#1a73e8;color:#fff;font-weight:600;text-align:center;box-shadow:0 2px 0 #0b57d0}
+.sv-entry:hover{filter:brightness(1.06)}
+.sv-pin{position:absolute;left:0;top:0;pointer-events:auto;display:flex;flex-direction:column;align-items:center;gap:3px;color:#fff;visibility:hidden}
+.sv-pin i{width:16px;height:16px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:#1a73e8;box-shadow:0 0 0 2px #fff,0 3px 8px #0005}
+.sv-pin span{background:#1a73e8;border-radius:5px;padding:4px 8px 2px;font-size:12.5px;font-weight:600;white-space:nowrap;box-shadow:0 3px 9px #0004}
+.sv{position:fixed;inset:0;z-index:12;background:#0b1220;color:#fff;display:flex;flex-direction:column}
+.sv[hidden]{display:none!important}
+.sv-stage{position:relative;flex:1;min-height:0;background:#111;touch-action:pan-y}
+.sv-stage img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#111;opacity:0;transition:opacity .22s}
+.sv-note{position:absolute;left:12px;top:12px;margin:0;max-width:min(420px,calc(100% - 24px));padding:6px 10px 4px;border-radius:6px;background:#0b1220b8;color:#e8eef8;font-size:12.5px;line-height:1.3;pointer-events:none}
+#sv-mini{position:absolute;right:12px;bottom:12px;width:min(280px,42vw);height:auto;border-radius:10px;border:2px solid #fff;box-shadow:0 8px 24px #0007;cursor:pointer;background:#d7e4f2}
+.sv-hud{background:#101826;padding:10px 12px calc(10px + var(--sb));display:flex;flex-direction:column;gap:8px}
+.sv-top{display:flex;align-items:center;gap:10px}
+.sv-top strong{font-size:17px;font-weight:600}
+.sv-top span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#c5d4ea;font-size:14px}
+.sv-top button,.sv-bar button,.sv-chips button{border-radius:6px;background:#1c2a40;color:#fff;padding:8px 12px 6px;font-weight:500}
+.sv-top #sv-close{width:40px;height:40px;padding:0;font-size:26px;line-height:1}
+.sv-chips{display:flex;gap:6px;overflow:auto;padding-bottom:2px}
+.sv-chips button{white-space:nowrap;background:#173056;box-shadow:inset 0 0 0 1px #3d6cb3}
+.sv-chips button[aria-pressed=true]{background:#1a73e8;box-shadow:none}
+.sv-bar{display:flex;align-items:center;gap:8px}
+.sv-bar button{min-width:44px}
+.sv-seek{flex:1;min-width:0}
+.sv-seek input{width:100%;accent-color:#1a73e8}
+.sv-bar b{font-variant-numeric:tabular-nums;min-width:4.2em}
+.sv-bar span{color:#c5d4ea;font-size:13.5px;white-space:nowrap}
+body[data-sv=split] .sv{inset:0 42% 0 0}
+body[data-sv=split] #map{left:58%;width:42%}
+body[data-sv=split] .board,body[data-sv=split] .view,body[data-sv=split] .switch,body[data-sv=split] .fly,body[data-sv=split] .stone,body[data-sv=split] .compass,body[data-sv=split] .modes,body[data-sv=split] .credit,body[data-sv=split] .card,body[data-sv=split] .legend{visibility:hidden}
+body[data-sv=full] .board,body[data-sv=full] .view,body[data-sv=full] .switch,body[data-sv=full] .fly,body[data-sv=full] .stone,body[data-sv=full] .compass,body[data-sv=full] .modes,body[data-sv=full] .credit,body[data-sv=full] .card,body[data-sv=full] .legend,body[data-sv=full] #signs,body[data-sv=full] #mini,body[data-sv=full] .nameplate{visibility:hidden}
 .board .now{display:flex;justify-content:space-between;align-items:baseline;gap:12px;width:100%;margin-top:9px;padding:5px 2px 0;text-align:left;font-size:15px;line-height:1.3;border-radius:4px}
 .now b{font-weight:600;white-space:nowrap}
 .now span{opacity:.92;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -150,12 +180,24 @@ button{cursor:pointer;border:0;background:none;padding:0;touch-action:manipulati
 
 @media (max-width:760px){
   .switch,.fly{left:var(--gap);right:var(--gap);transform:none;justify-content:flex-start}
-  .switch{top:calc(118px + env(safe-area-inset-top,0px))}
-  .fly{top:calc(162px + env(safe-area-inset-top,0px))}
+  .switch{top:calc(158px + env(safe-area-inset-top,0px))}
+  .fly{top:calc(202px + env(safe-area-inset-top,0px))}
   .legend{left:var(--gap);right:auto;bottom:calc(168px + var(--sb));width:min(250px,calc(100vw - 28px))}
   .board{padding:10px 12px 12px;width:calc(100vw - 28px)}
   .board h1{font-size:22px;margin-bottom:7px}
-  .view{top:calc(210px + env(safe-area-inset-top,0px));min-width:0}
+  .sv-entry{margin-top:8px;padding:8px 10px 6px;font-size:15px}
+  body[data-sv=split] .sv{inset:0 0 42% 0}
+  body[data-sv=split] #map{left:0;top:58%;width:100%;height:42%}
+  .sv-note{top:auto;bottom:10px;left:10px;right:10px;max-width:none;font-size:12px}
+  #sv-mini{width:132px;right:10px;top:10px;bottom:auto}
+  .sv-hud{padding:8px 10px calc(8px + var(--sb));gap:6px}
+  .sv-top strong{font-size:15px}
+  .sv-top span{font-size:13px}
+  .sv-bar{flex-wrap:wrap}
+  .sv-bar span{order:5}
+  .sv-seek{flex:1 1 100%;order:4}
+  .sv-chips button,.sv-bar button,.sv-top button{padding:8px 10px 6px;font-size:14px}
+  .view{top:calc(250px + env(safe-area-inset-top,0px));min-width:0}
   .view button{font-size:14px;padding:9px 11px 6px}
   .modes{left:0;right:0;bottom:0;transform:none;border-radius:0;padding:5px 5px calc(5px + var(--sb));justify-content:space-between}
   .modes button{flex:1 1 auto;padding:13px 6px 9px;font-size:15px;font-stretch:80%}
@@ -168,7 +210,7 @@ button{cursor:pointer;border:0;background:none;padding:0;touch-action:manipulati
   .card{top:auto;bottom:calc(166px + var(--sb));width:calc(100vw - 86px)}
   .ridebar,.help{bottom:calc(208px + var(--sb))}
   [data-mode=ride] .card{bottom:calc(272px + var(--sb))}
-  .nameplate{left:var(--gap);transform:none;text-align:left;max-width:calc(100vw - 150px);padding:6px 12px 3px;top:calc(112px + env(safe-area-inset-top,0px))}
+  .nameplate{left:var(--gap);transform:none;text-align:left;max-width:calc(100vw - 150px);padding:6px 12px 3px;top:calc(152px + env(safe-area-inset-top,0px))}
   [data-mode=walk] .board,[data-mode=fly] .board,[data-mode=ride] .board{padding-bottom:10px}
   .card{max-height:52vh}
   .now-card{max-height:46vh!important}
