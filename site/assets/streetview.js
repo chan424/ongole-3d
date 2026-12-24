@@ -1,7 +1,7 @@
 // Drive photographs along Kurnool Road (SH-39), shown as Street View on the 3D map.
 import { metres } from "./world.js";
 
-export const SV_LAYERS = ["sv-line-hit", "sv-line", "sv-nodes", "sv-here"];
+export const SV_LAYERS = ["sv-line-hit", "sv-case", "sv-line", "sv-nodes", "sv-here"];
 const CHIPS = [
   { id: "start", label: "Start", index: 0 },
   { id: "revat", label: "Revat Labs", index: 14 },
@@ -97,28 +97,23 @@ export function createStreetView({ map, url, route, onOpen, onClose, flyTo }) {
     }
   }
 
-  function collection() {
-    const line = route.frames.map((f) => [f.lng, f.lat]);
+  const realm = (data) => map.getCanvas().ownerDocument.defaultView.JSON.parse(JSON.stringify(data));
+  function hereData() {
     const here = route.frames[index];
-    return {
-      type: "FeatureCollection",
-      features: [
-        { type: "Feature", properties: { kind: "line" }, geometry: { type: "LineString", coordinates: line } },
-        ...route.frames.map((f, i) => ({ type: "Feature", properties: { kind: "node", i }, geometry: { type: "Point", coordinates: [f.lng, f.lat] } })),
-        { type: "Feature", properties: { kind: "here", heading: here.heading }, geometry: { type: "Point", coordinates: [here.lng, here.lat] } },
-      ],
-    };
+    return { type: "FeatureCollection", features: [{ type: "Feature", properties: { kind: "here", heading: here.heading }, geometry: { type: "Point", coordinates: [here.lng, here.lat] } }] };
   }
 
   function ensureLayers() {
-    if (!map.getSource("sv")) map.addSource("sv", { type: "geojson", data: collection() });
+    if (!map.getSource("sv")) map.addSource("sv", { type: "geojson", data: url("streetview/route.geojson") });
+    if (!map.getSource("sv-here")) map.addSource("sv-here", { type: "geojson", data: realm(hereData()) });
     const add = (layer) => {
       if (!map.getLayer(layer.id)) map.addLayer(layer);
     };
-    add({ id: "sv-line-hit", type: "line", source: "sv", filter: ["==", ["get", "kind"], "line"], paint: { "line-color": "#1a73e8", "line-width": 22, "line-opacity": 0.01 } });
-    add({ id: "sv-line", type: "line", source: "sv", filter: ["==", ["get", "kind"], "line"], layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#1a73e8", "line-width": 6, "line-opacity": 0.95 } });
-    add({ id: "sv-nodes", type: "circle", source: "sv", filter: ["==", ["get", "kind"], "node"], paint: { "circle-radius": 3.4, "circle-color": "#ffffff", "circle-stroke-color": "#1a73e8", "circle-stroke-width": 1.6 } });
-    add({ id: "sv-here", type: "circle", source: "sv", filter: ["==", ["get", "kind"], "here"], paint: { "circle-radius": 8, "circle-color": "#1a73e8", "circle-stroke-color": "#ffffff", "circle-stroke-width": 2.5 } });
+    add({ id: "sv-line-hit", type: "line", source: "sv", filter: ["==", ["get", "kind"], "line"], paint: { "line-color": "#1a73e8", "line-width": 26, "line-opacity": 0.01 } });
+    add({ id: "sv-case", type: "line", source: "sv", filter: ["==", ["get", "kind"], "line"], layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#ffffff", "line-width": 13, "line-opacity": 0.9 } });
+    add({ id: "sv-line", type: "line", source: "sv", filter: ["==", ["get", "kind"], "line"], layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#1a73e8", "line-width": 8, "line-opacity": 1 } });
+    add({ id: "sv-nodes", type: "circle", source: "sv", filter: ["==", ["get", "kind"], "node"], paint: { "circle-radius": 4.2, "circle-color": "#ffffff", "circle-stroke-color": "#0b57d0", "circle-stroke-width": 1.8 } });
+    add({ id: "sv-here", type: "circle", source: "sv-here", paint: { "circle-radius": 9, "circle-color": "#1a73e8", "circle-stroke-color": "#ffffff", "circle-stroke-width": 3 } });
   }
 
   function showRoute(on) {
@@ -127,7 +122,7 @@ export function createStreetView({ map, url, route, onOpen, onClose, flyTo }) {
   }
 
   function syncSource() {
-    map.getSource("sv")?.setData(collection());
+    map.getSource("sv-here")?.setData(realm(hereData()));
   }
 
   function makePins() {
@@ -226,7 +221,18 @@ export function createStreetView({ map, url, route, onOpen, onClose, flyTo }) {
     drawMini();
     syncSource();
     placePins();
-    requestAnimationFrame(() => map.resize?.());
+    relayout();
+  }
+
+  function relayout() {
+    const fit = () => map.resize?.();
+    requestAnimationFrame(() => (fit(), requestAnimationFrame(fit)));
+    setTimeout(fit, 80);
+  }
+
+  function lookAtFrame() {
+    const f = route.frames[index];
+    map.jumpTo({ center: [f.lng, f.lat], bearing: f.heading, pitch: 58, zoom: 16.6 });
   }
 
   function goTo(i, instant) {
@@ -234,10 +240,7 @@ export function createStreetView({ map, url, route, onOpen, onClose, flyTo }) {
     preload(index);
     paintPhoto(index, instant);
     paintHud();
-    if (split) {
-      const f = route.frames[index];
-      map.easeTo({ center: [f.lng, f.lat], bearing: f.heading, pitch: 60, zoom: Math.max(map.getZoom(), 16.2), duration: 280 });
-    }
+    if (split) relayout(), setTimeout(lookAtFrame, 90);
   }
 
   function stopPlay() {
@@ -275,16 +278,21 @@ export function createStreetView({ map, url, route, onOpen, onClose, flyTo }) {
     document.body.dataset.sv = "";
     onClose?.();
     placePins();
+    relayout();
   }
 
   function hit(ev) {
     if (!map.getLayer("sv-line")) return null;
     const layers = SV_LAYERS.filter((id) => map.getLayer(id));
     const found = map.queryRenderedFeatures(ev.point, { layers });
-    if (!found.length) return null;
-    const node = found.find((f) => f.properties?.kind === "node");
-    if (node) return +node.properties.i;
-    return nearestFrame(route, ev.lngLat.lng, ev.lngLat.lat);
+    if (found.length) {
+      const node = found.find((f) => f.properties?.kind === "node");
+      if (node) return +node.properties.i;
+      return nearestFrame(route, ev.lngLat.lng, ev.lngLat.lat);
+    }
+    const i = nearestFrame(route, ev.lngLat.lng, ev.lngLat.lat);
+    const f = route.frames[i];
+    return metres([ev.lngLat.lng, ev.lngLat.lat], [f.lng, f.lat]) < 40 ? i : null;
   }
 
   chips.replaceChildren(
@@ -316,10 +324,7 @@ export function createStreetView({ map, url, route, onOpen, onClose, flyTo }) {
   splitBtn.onclick = () => {
     split = !split;
     paintHud();
-    if (split) {
-      const f = route.frames[index];
-      flyTo?.({ center: [f.lng, f.lat], zoom: 16.8, pitch: 62, bearing: f.heading });
-    }
+    if (split) setTimeout(lookAtFrame, 90);
   };
   document.getElementById("sv-close").onclick = close;
   seek.oninput = () => (stopPlay(), goTo(+seek.value));
