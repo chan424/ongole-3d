@@ -9,11 +9,13 @@ html,body{touch-action:pan-x pan-y}
 button{cursor:pointer;border:0;background:none;padding:0;touch-action:manipulation}
 :focus-visible{outline:3px solid var(--yellow);outline-offset:2px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-#map,#look,#signs,#fade,#campus,#heat,#alerts,#villages{position:fixed;inset:0;width:100%;height:100%;border:0}
+#map,#look,#signs,#fade,#campus,#heat,#alerts,#villages,#traffic,#potholes{position:fixed;inset:0;width:100%;height:100%;border:0}
 #campus{background:#8eb7d4;touch-action:none;z-index:1}
-#heat,#alerts,#villages{pointer-events:none;z-index:2}
+#heat,#alerts,#villages,#traffic,#potholes{pointer-events:none;z-index:2}
 #alerts{z-index:3}
 #villages{z-index:3}
+#traffic{z-index:3}
+#potholes{z-index:4}
 #map{z-index:0}
 #look{display:none;cursor:grab;touch-action:none}
 #look:active{cursor:grabbing}
@@ -58,12 +60,39 @@ button{cursor:pointer;border:0;background:none;padding:0;touch-action:manipulati
 .village-legend i[data-cat=hq]{background:#0b6b3f}
 .village-legend i[data-cat=tribal]{background:#c45c26}
 .village-legend i[data-cat=forest]{background:#2d6a4f}
+.traffic-legend,.pothole-legend{left:var(--gap);right:auto;bottom:calc(128px + var(--sb));width:min(250px,calc(100vw - 28px))}
+.traffic-legend p,.pothole-legend p{display:flex;align-items:center;gap:8px}
+.traffic-legend i,.pothole-legend i{width:10px;height:10px;border-radius:50%;display:inline-block}
+.traffic-legend i[data-st=smooth]{background:#2e9d57}
+.traffic-legend i[data-st=moderate]{background:#d4b12a}
+.traffic-legend i[data-st=heavy]{background:#e07a1f}
+.traffic-legend i[data-st=congested]{background:#c8322b}
+.pothole-legend i[data-sev=Minor]{background:#d4b12a}
+.pothole-legend i[data-sev=Moderate]{background:#e07a1f}
+.pothole-legend i[data-sev=Severe]{background:#c8322b}
+.pothole-legend i[data-sev=Critical]{background:#7a1f1a}
+body.layers-both .pothole-legend{bottom:calc(278px + var(--sb))}
+.report-pothole{position:fixed;right:var(--gap);bottom:calc(236px + var(--sb));z-index:5;background:#1a73e8;color:#fff;border-radius:8px;padding:9px 14px 7px;font-weight:600;box-shadow:0 4px 16px #0003}
+.report-pothole[aria-pressed=true]{background:#0b57d0}
+.report-help{position:fixed;left:50%;bottom:calc(148px + var(--sb));transform:translateX(-50%);z-index:5;margin:0;background:#1d2422e0;color:#fff;border-radius:6px;padding:8px 15px 5px;font-size:15px;text-align:center;max-width:calc(100vw - 28px)}
+.road-card .badge,.report-card .badge{display:inline-block;margin-top:8px;padding:3px 9px 1px;border-radius:999px;background:#e4efe8;color:var(--deep);font-size:13.5px;font-weight:600}
+.road-card .badge[data-st=smooth]{background:#e5f6eb;color:#1b7a3a}
+.road-card .badge[data-st=moderate]{background:#fff4cc;color:#8a6a00}
+.road-card .badge[data-st=heavy]{background:#ffe6cc;color:#b85a00}
+.road-card .badge[data-st=congested],.road-card .badge[data-sev=Critical],.road-card .badge[data-sev=Severe]{background:#fde8e6;color:#9b1c14}
+.road-card .badge[data-sev=Minor]{background:#fff4cc;color:#8a6a00}
+.road-card .badge[data-sev=Moderate]{background:#ffe6cc;color:#b85a00}
+.sev-picks{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:10px 0 8px}
+.sev-picks button{padding:7px 11px 4px;border-radius:6px;box-shadow:inset 0 0 0 1.5px var(--line);font-weight:500;background:#fff}
+.sev-picks button[aria-pressed=true]{background:var(--green);color:#fff;box-shadow:none}
+#report-note{width:100%;height:40px;border:0;border-radius:6px;padding:2px 10px 0;box-shadow:inset 0 0 0 1.5px var(--line)}
+body[data-report=pin] #map{cursor:crosshair}
 .alert-card ul{margin:8px 0 0;padding:0;list-style:none}
 .alert-card li{padding:8px 0 6px;border-top:1px solid #e6eae7}
 .alert-card li b{display:block}
 .alert-card .live{color:#b42318}
 .alert-card .base{color:#245ca8}
-.legend{position:fixed;right:var(--gap);bottom:calc(150px + var(--sb));width:min(292px,calc(100vw - 28px));background:#fffffff2;border-radius:8px;padding:10px 12px;box-shadow:0 4px 16px #0003;z-index:4}
+.legend{position:fixed;right:var(--gap);bottom:calc(150px + var(--sb));width:min(292px,calc(100vw - 28px));background:#fffffff2;border-radius:8px;padding:10px 12px;box-shadow:0 4px 16px #0003;z-index:4;pointer-events:none}
 .legend strong{display:block;font-size:15px}
 .legend p{margin:4px 0 0;font-size:13.5px;color:#3d4744}
 .legend .scale{display:block;height:8px;margin-top:7px;border-radius:4px;background:linear-gradient(90deg,#2e9d57,#d4b12a,#d2453a)}
@@ -143,8 +172,8 @@ button{cursor:pointer;border:0;background:none;padding:0;touch-action:manipulati
 .sv-bar span{color:#c5d4ea;font-size:13.5px;white-space:nowrap}
 body[data-sv=split] .sv{inset:0 42% 0 0}
 body[data-sv=split] #map{left:58%;width:42%}
-body[data-sv=split] .board,body[data-sv=split] .view,body[data-sv=split] .switch,body[data-sv=split] .fly,body[data-sv=split] .dest,body[data-sv=split] .stone,body[data-sv=split] .compass,body[data-sv=split] .modes,body[data-sv=split] .credit,body[data-sv=split] .card,body[data-sv=split] .legend,body[data-sv=split] .alertbar,body[data-sv=split] .back-ongole{visibility:hidden}
-body[data-sv=full] .board,body[data-sv=full] .view,body[data-sv=full] .switch,body[data-sv=full] .fly,body[data-sv=full] .dest,body[data-sv=full] .stone,body[data-sv=full] .compass,body[data-sv=full] .modes,body[data-sv=full] .credit,body[data-sv=full] .card,body[data-sv=full] .legend,body[data-sv=full] #signs,body[data-sv=full] #mini,body[data-sv=full] .nameplate,body[data-sv=full] .alertbar,body[data-sv=full] .back-ongole{visibility:hidden}
+body[data-sv=split] .board,body[data-sv=split] .view,body[data-sv=split] .switch,body[data-sv=split] .fly,body[data-sv=split] .dest,body[data-sv=split] .stone,body[data-sv=split] .compass,body[data-sv=split] .modes,body[data-sv=split] .credit,body[data-sv=split] .card,body[data-sv=split] .legend,body[data-sv=split] .alertbar,body[data-sv=split] .back-ongole,body[data-sv=split] .report-pothole,body[data-sv=split] .report-help{visibility:hidden}
+body[data-sv=full] .board,body[data-sv=full] .view,body[data-sv=full] .switch,body[data-sv=full] .fly,body[data-sv=full] .dest,body[data-sv=full] .stone,body[data-sv=full] .compass,body[data-sv=full] .modes,body[data-sv=full] .credit,body[data-sv=full] .card,body[data-sv=full] .legend,body[data-sv=full] #signs,body[data-sv=full] #mini,body[data-sv=full] .nameplate,body[data-sv=full] .alertbar,body[data-sv=full] .back-ongole,body[data-sv=full] .report-pothole,body[data-sv=full] .report-help{visibility:hidden}
 .board .now{display:flex;justify-content:space-between;align-items:baseline;gap:12px;width:100%;margin-top:9px;padding:5px 2px 0;text-align:left;font-size:15px;line-height:1.3;border-radius:4px}
 .now b{font-weight:600;white-space:nowrap}
 .now span{opacity:.92;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -221,7 +250,7 @@ body[data-sv=full] .board,body[data-sv=full] .view,body[data-sv=full] .switch,bo
   .sv-bar span{order:5}
   .sv-seek{flex:1 1 100%;order:4}
   .sv-chips button,.sv-bar button,.sv-top button{padding:8px 10px 6px;font-size:14px}
-  .view{top:calc(312px + env(safe-area-inset-top,0px));min-width:0}
+  .view{top:calc(312px + env(safe-area-inset-top,0px));min-width:0;max-height:calc(100vh - 430px);overflow:auto}
   .view button{font-size:14px;padding:9px 11px 6px}
   .modes{left:0;right:0;bottom:0;transform:none;border-radius:0;padding:5px 5px calc(5px + var(--sb));justify-content:space-between}
   .modes button{flex:1 1 auto;padding:13px 6px 9px;font-size:15px;font-stretch:80%}
@@ -237,6 +266,13 @@ body[data-sv=full] .board,body[data-sv=full] .view,body[data-sv=full] .switch,bo
   .nameplate{left:var(--gap);transform:none;text-align:left;max-width:calc(100vw - 150px);padding:6px 12px 3px;top:calc(152px + env(safe-area-inset-top,0px))}
   .alert-card,.village-card{top:auto;bottom:calc(166px + var(--sb));width:calc(100vw - 86px)}
   .village-legend{left:var(--gap);right:auto;bottom:calc(248px + var(--sb));width:min(220px,calc(100vw - 28px))}
+  .traffic-legend,.pothole-legend{left:var(--gap);right:auto;bottom:calc(248px + var(--sb));width:min(230px,calc(100vw - 28px))}
+  body.layers-both .pothole-legend{bottom:calc(392px + var(--sb))}
+  .report-pothole{left:var(--gap);right:auto;bottom:calc(168px + var(--sb))}
+  .road-card,.report-card{bottom:calc(168px + var(--sb));width:calc(100vw - 28px)}
+  .report-card{bottom:calc(118px + var(--sb))}
+  .report-help{bottom:calc(268px + var(--sb))}
+  .road-card,.report-card{top:auto;bottom:calc(166px + var(--sb));width:calc(100vw - 86px)}
   .back-ongole{left:var(--gap);bottom:calc(168px + var(--sb))}
   [data-mode=walk] .board,[data-mode=fly] .board,[data-mode=ride] .board{padding-bottom:10px}
   .card{max-height:52vh}

@@ -11,6 +11,8 @@ import { loadStreetView, createStreetView, streetViewPlaces } from "./streetview
 import { liveDisasters, paintDisasters, bannerText, AP_VIEW, AP_BOUNDS, BASINS } from "./disasters.js";
 import { apSearchPlaces, formatPop } from "./ap-places.js";
 import { paintVillages, hitVillage } from "./villages.js";
+import { liveCorridors, paintTraffic, hitCorridor, trafficNote } from "./traffic.js";
+import { allPotholes, paintPotholes, hitPothole, saveReport, deleteReport, reloadReports, SEVERITIES } from "./potholes.js";
 
 const $ = (id) => document.getElementById(id);
 const CAMPUS = [79.969, 15.5377];
@@ -37,6 +39,8 @@ let tod = "noon", region = "ongole", outpost = null, walker = null, airOn = fals
 let sv = null, svPlaces = [];
 let alertsOn = false, alertNow = null, alertDismissed = false, alertCard = false;
 let villagesOn = false, village = null, apAway = false;
+let trafficOn = false, potholesOn = false, trafficNow = [], roadPick = null;
+let reportMode = false, pendingPin = null, reportSeverity = "Moderate";
 const campusPlaces = allCampusMarks();
 const tirupatiPlaces = tirupatiMarks();
 const villagePlaces = apSearchPlaces();
@@ -85,7 +89,7 @@ async function boot() {
   await land;
   performance.mark("ready:data");
   ({ map, app } = e);
-  if (location.hostname === "localhost" || location.hostname === "127.0.0.1") window.ongole3d = { map, world, get mover() { return mover; }, get town() { return town; }, get outpost() { return outpost; }, get region() { return region; }, get sv() { return sv; }, heat: () => ({ airOn, peopleOn, region }), alerts: () => ({ alertsOn, alertNow }), villages: () => ({ villagesOn, village, apAway }) };
+  if (location.hostname === "localhost" || location.hostname === "127.0.0.1") window.ongole3d = { map, world, get mover() { return mover; }, get town() { return town; }, get outpost() { return outpost; }, get region() { return region; }, get sv() { return sv; }, heat: () => ({ airOn, peopleOn, region }), alerts: () => ({ alertsOn, alertNow }), villages: () => ({ villagesOn, village, apAway }), roads: () => ({ trafficOn, potholesOn, reportMode, pendingPin, reports: reloadReports() }) };
   landmarks = marks.features.map((f) => ({ ...f.properties, at: f.geometry.coordinates }));
   places = list;
   photos = shots;
@@ -151,9 +155,20 @@ async function boot() {
   map.on("move", drawHeat);
   map.on("move", drawAlerts);
   map.on("move", drawVillages);
+  map.on("move", drawTraffic);
+  map.on("move", drawPotholes);
   measure();
   map.on("click", (ev) => {
     if (mode !== "map") return;
+    if (potholesOn && reportMode) return dropPin(ev.lngLat);
+    if (potholesOn) {
+      const hole = hitPothole(map, ev.lngLat, allPotholes());
+      if (hole) return showRoad(hole, "pothole");
+    }
+    if (trafficOn) {
+      const corridor = hitCorridor(map, ev.lngLat, trafficNow);
+      if (corridor) return showRoad(corridor, "traffic");
+    }
     if (villagesOn) {
       const hit = hitVillage(map, ev.lngLat);
       if (hit) return visitAp(hit);
@@ -600,6 +615,7 @@ function showCard(p) {
   $("card").hidden = !p;
   if (!p) return;
   showVillage(null);
+  showRoad(null);
   openNow(false);
   const mine = p.shots ?? photos.filter((q) => p.id && q.lm === p.id);
   $("c-photo").hidden = !mine.length;
@@ -825,6 +841,8 @@ $("q").onkeydown = (e) => {
 const MOVE = /^(Key[WASDQE]|Arrow(Up|Down|Left|Right)|Space|Shift(Left|Right))$/;
 function keydown(e) {
   if (sv?.key(e)) return;
+  if (e.key === "Escape" && (reportMode || pendingPin || !$("reportcard").hidden)) return exitReport();
+  if (e.key === "Escape" && !$("roadcard").hidden) return showRoad(null);
   if (e.key === "Escape" && mode !== "map") return void go("map");
   if (away() && mode === "walk" && walker) {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -922,6 +940,36 @@ const ACT = {
     const on = b.getAttribute("aria-pressed") !== "true";
     await setAlerts(on);
   },
+  traffic: async (b) => {
+    trafficOn = toggle(b);
+    if (trafficOn) {
+      trafficNow = liveCorridors();
+      await enterApView(true);
+    } else {
+      showRoad(null);
+      await leaveApView();
+    }
+    drawTraffic();
+    $("view").classList.remove("open");
+  },
+  potholes: async (b) => {
+    potholesOn = toggle(b);
+    if (potholesOn) await enterApView(true);
+    else {
+      exitReport();
+      showRoad(null);
+      await leaveApView();
+    }
+    drawPotholes();
+    $("view").classList.remove("open");
+  },
+  "report-pothole": () => setReportMode(!reportMode),
+  "save-report": () => commitReport(),
+  "cancel-report": () => exitReport(),
+  "close-road": () => showRoad(null),
+  "delete-report": () => {
+    if (roadPick?.user && deleteReport(roadPick.id)) showRoad(null), drawPotholes();
+  },
   "dismiss-alert": () => {
     alertDismissed = true;
     $("alertbar").hidden = true;
@@ -1014,7 +1062,7 @@ addEventListener("pagehide", (e) => {
   world.walls.clear();
   $("map").remove();
 });
-addEventListener("resize", () => map && (measure(), rest(), moved(), drawHeat(), drawAlerts(), drawVillages()));
+addEventListener("resize", () => map && (measure(), rest(), moved(), drawHeat(), drawAlerts(), drawVillages(), drawTraffic(), drawPotholes()));
 
 function heatCanvas(id = "heat") {
   const c = $(id);
@@ -1122,6 +1170,7 @@ async function setRegion(id, fly = true) {
   document.querySelector('[data-act="villages"]')?.setAttribute("aria-pressed", "false");
   $("villages").hidden = true;
   $("village-legend").hidden = true;
+  clearRoads();
   walker?.stop();
   sv?.close();
   if (mode !== "map") {
@@ -1251,7 +1300,7 @@ async function setAlerts(on) {
 }
 
 function needsApView() {
-  return alertsOn || villagesOn || peopleOn || apAway;
+  return alertsOn || villagesOn || peopleOn || trafficOn || potholesOn || apAway;
 }
 function syncBounds() {
   if (!map) return;
@@ -1306,6 +1355,7 @@ function showVillage(p) {
     return;
   }
   showCard(null);
+  showRoad(null);
   openNow(false);
   $("v-kicker").textContent = p.district;
   $("v-name").textContent = p.name;
@@ -1317,13 +1367,17 @@ function showVillage(p) {
 }
 async function visitAp(p) {
   stopTour();
-  const keepVillages = villagesOn, keepPeople = peopleOn, keepAlerts = alertsOn;
+  const keepVillages = villagesOn, keepPeople = peopleOn, keepAlerts = alertsOn, keepTraffic = trafficOn, keepPotholes = potholesOn;
   if (region !== "ongole") await setRegion("ongole", false);
   villagesOn = keepVillages;
   peopleOn = keepPeople;
   alertsOn = keepAlerts;
+  trafficOn = keepTraffic;
+  potholesOn = keepPotholes;
   document.querySelector('[data-act="villages"]')?.setAttribute("aria-pressed", String(villagesOn));
   document.querySelector('[data-act="people"]')?.setAttribute("aria-pressed", String(peopleOn));
+  document.querySelector('[data-act="traffic"]')?.setAttribute("aria-pressed", String(trafficOn));
+  document.querySelector('[data-act="potholes"]')?.setAttribute("aria-pressed", String(potholesOn));
   for (const b of document.querySelectorAll('[data-act="alerts"]')) b.setAttribute("aria-pressed", String(alertsOn));
   apAway = true;
   await enterApView(false);
@@ -1333,6 +1387,8 @@ async function visitAp(p) {
   drawHeat();
   paintLegend();
   drawAlerts();
+  drawTraffic();
+  drawPotholes();
 }
 async function backToOngole() {
   apAway = false;
@@ -1349,13 +1405,138 @@ async function backToOngole() {
     $("legend").hidden = true;
   }
   if (alertsOn) await setAlerts(false);
+  if (trafficOn || potholesOn) {
+    trafficOn = potholesOn = false;
+    document.querySelector('[data-act="traffic"]')?.setAttribute("aria-pressed", "false");
+    document.querySelector('[data-act="potholes"]')?.setAttribute("aria-pressed", "false");
+    clearRoads();
+  }
   await setRegion("ongole");
 }
+
+function roadCardOpen() {
+  return !$("roadcard").hidden || !$("reportcard").hidden;
+}
+function drawTraffic() {
+  $("traffic").hidden = !trafficOn;
+  $("traffic-legend").hidden = !trafficOn || roadCardOpen();
+  document.body.classList.toggle("layers-both", trafficOn && potholesOn);
+  if (!trafficOn || !map) return;
+  if (!trafficNow.length) trafficNow = liveCorridors();
+  paintTraffic(heatCanvas("traffic"), map, trafficNow, roadPick?.id);
+  $("traffic-note").textContent = trafficNote();
+}
+function drawPotholes() {
+  $("potholes").hidden = !potholesOn;
+  $("pothole-legend").hidden = !potholesOn || roadCardOpen();
+  $("report-pothole").hidden = !potholesOn || !$("reportcard").hidden;
+  document.body.classList.toggle("layers-both", trafficOn && potholesOn);
+  if (!potholesOn) {
+    $("report-help").hidden = true;
+    return;
+  }
+  $("report-help").hidden = !reportMode || !$("reportcard").hidden;
+  if (!map) return;
+  paintPotholes(heatCanvas("potholes"), map, allPotholes(), roadPick?.id, pendingPin);
+}
+function showRoad(item, kind) {
+  roadPick = item;
+  $("roadcard").hidden = !item;
+  if (!item) {
+    drawTraffic();
+    drawPotholes();
+    return;
+  }
+  showCard(null);
+  showVillage(null);
+  openNow(false);
+  $("r-actions").querySelector('[data-act="delete-report"]').hidden = !item.user;
+  if (kind === "traffic" || item.path) {
+    $("r-kicker").textContent = item.town;
+    $("r-title").textContent = item.name;
+    $("r-status").textContent = item.label;
+    $("r-status").dataset.st = item.status;
+    $("r-status").dataset.sev = "";
+    $("r-where").textContent = item.note;
+    $("r-stats").textContent = `${item.label} · about ${item.speed} km/h · delay about ${item.delay} min over ${item.km.toFixed(item.km > 40 ? 0 : 1)} km`;
+    $("r-note").textContent = trafficNote(item.hour);
+    $("r-fine").textContent = "Color follows the IST clock. This is a local congestion model, not a live sensor feed.";
+  } else {
+    $("r-kicker").textContent = item.user ? "User reported" : item.town;
+    $("r-title").textContent = item.road;
+    $("r-status").textContent = item.user ? `${item.severity} · User reported` : item.severity;
+    $("r-status").dataset.sev = item.severity;
+    $("r-status").dataset.st = "";
+    $("r-where").textContent = item.user ? "Saved only in this browser." : `${item.town} · mapped road-condition note`;
+    $("r-stats").textContent = `${item.at[1].toFixed(4)}°N, ${item.at[0].toFixed(4)}°E`;
+    $("r-note").textContent = item.note;
+    $("r-fine").textContent = item.user ? "Delete removes this pin from this device." : "Mapped spots are approximate reference notes, not a municipal survey.";
+  }
+  drawTraffic();
+  drawPotholes();
+}
+function setReportMode(on) {
+  reportMode = Boolean(on) && potholesOn;
+  document.body.dataset.report = reportMode ? "pin" : "";
+  $("report-pothole").setAttribute("aria-pressed", String(reportMode));
+  $("report-help").hidden = !reportMode || !$("reportcard").hidden;
+  $("report-pothole").hidden = !potholesOn || !$("reportcard").hidden;
+  if (!reportMode) {
+    pendingPin = null;
+    $("reportcard").hidden = true;
+  }
+  drawPotholes();
+}
+function exitReport() {
+  setReportMode(false);
+}
+function dropPin(lngLat) {
+  pendingPin = [lngLat.lng, lngLat.lat];
+  reportSeverity = "Moderate";
+  for (const b of $("sev-picks").children) b.setAttribute("aria-pressed", String(b.dataset.sev === reportSeverity));
+  $("report-note").value = "";
+  $("reportcard").hidden = false;
+  showRoad(null);
+  drawPotholes();
+}
+function commitReport() {
+  if (!pendingPin) return;
+  const saved = saveReport({ at: pendingPin, severity: reportSeverity, road: $("report-note").value, note: $("report-note").value });
+  pendingPin = null;
+  $("reportcard").hidden = true;
+  setReportMode(false);
+  if (saved) showRoad(saved, "pothole");
+  else drawPotholes();
+}
+function clearRoads() {
+  trafficOn = potholesOn = false;
+  trafficNow = [];
+  roadPick = null;
+  exitReport();
+  document.querySelector('[data-act="traffic"]')?.setAttribute("aria-pressed", "false");
+  document.querySelector('[data-act="potholes"]')?.setAttribute("aria-pressed", "false");
+  $("traffic").hidden = true;
+  $("potholes").hidden = true;
+  $("traffic-legend").hidden = true;
+  $("pothole-legend").hidden = true;
+  $("report-pothole").hidden = true;
+  $("roadcard").hidden = true;
+  $("reportcard").hidden = true;
+  document.body.classList.remove("layers-both");
+}
+$("sev-picks").onclick = (e) => {
+  const b = e.target.closest("[data-sev]");
+  if (!b || !SEVERITIES.includes(b.dataset.sev)) return;
+  reportSeverity = b.dataset.sev;
+  for (const x of $("sev-picks").children) x.setAttribute("aria-pressed", String(x === b));
+};
 
 setInterval(() => {
   if (peopleOn) drawHeat(), paintLegend();
   else if (airOn) drawHeat();
   if (alertsOn) drawAlerts();
   if (villagesOn) drawVillages();
+  if (trafficOn) trafficNow = liveCorridors(), drawTraffic();
+  if (potholesOn) drawPotholes();
 }, 1000);
 setInterval(() => refreshAir(), 12 * 60e3);

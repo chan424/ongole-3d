@@ -18,6 +18,8 @@
 <canvas id="heat" hidden></canvas>
 <canvas id="alerts" hidden></canvas>
 <canvas id="villages" hidden></canvas>
+<canvas id="traffic" hidden></canvas>
+<canvas id="potholes" hidden></canvas>
 <div id="look" aria-hidden="true"></div>
 <div id="signs"></div>
 <div id="fade"></div>
@@ -54,6 +56,8 @@
   <button data-act="people" aria-pressed="false">Population heatmap</button>
   <button data-act="villages" aria-pressed="false">AP Villages</button>
   <button data-act="alerts" aria-pressed="false">Live Disasters &amp; Alerts</button>
+  <button data-act="traffic" aria-pressed="false">Live Traffic</button>
+  <button data-act="potholes" aria-pressed="false">Town Potholes</button>
   <button data-act="sv">Street View</button>
   <button data-act="streetview" title="Opens Google Street View at this spot in a new tab">Google Street View ↗</button>
   <button data-act="share">Copy link</button>
@@ -124,6 +128,55 @@
   <p id="leg-note"></p>
 </aside>
 
+<aside class="legend traffic-legend" id="traffic-legend" hidden>
+  <strong>Live Traffic</strong>
+  <p><i data-st="smooth"></i> Smooth</p>
+  <p><i data-st="moderate"></i> Moderate</p>
+  <p><i data-st="heavy"></i> Heavy</p>
+  <p><i data-st="congested"></i> Congested</p>
+  <p class="fine" id="traffic-note"></p>
+</aside>
+
+<aside class="legend pothole-legend" id="pothole-legend" hidden>
+  <strong>Town Potholes</strong>
+  <p><i data-sev="Minor"></i> Minor</p>
+  <p><i data-sev="Moderate"></i> Moderate</p>
+  <p><i data-sev="Severe"></i> Severe</p>
+  <p><i data-sev="Critical"></i> Critical</p>
+  <p class="fine">Blue ring marks a report saved on this device. Mapped spots are reference notes, not a municipal survey.</p>
+</aside>
+
+<button type="button" class="report-pothole" id="report-pothole" data-act="report-pothole" hidden aria-pressed="false">Report Pothole</button>
+<p class="report-help" id="report-help" hidden>Tap the map to drop a pin. Drag still moves the map. Esc cancels.</p>
+
+<aside class="card road-card" id="roadcard" hidden aria-live="polite">
+  <button class="x" data-act="close-road" aria-label="Close">×</button>
+  <p class="te" id="r-kicker"></p>
+  <h2 id="r-title"></h2>
+  <p class="badge" id="r-status"></p>
+  <p id="r-where"></p>
+  <p id="r-stats"></p>
+  <p id="r-note"></p>
+  <div class="row" id="r-actions"><button data-act="close-road">Close</button><button class="go" data-act="delete-report" hidden>Delete report</button></div>
+  <p class="fine" id="r-fine"></p>
+</aside>
+
+<aside class="card report-card" id="reportcard" hidden aria-live="polite">
+  <button class="x" data-act="cancel-report" aria-label="Close">×</button>
+  <p class="te">This device only</p>
+  <h2>Report Pothole</h2>
+  <p>Choose a severity and an optional road or landmark note. The pin stays in this browser.</p>
+  <div class="sev-picks" id="sev-picks" role="group" aria-label="Severity">
+    <button type="button" data-sev="Minor" aria-pressed="false">Minor</button>
+    <button type="button" data-sev="Moderate" aria-pressed="true">Moderate</button>
+    <button type="button" data-sev="Severe" aria-pressed="false">Severe</button>
+    <button type="button" data-sev="Critical" aria-pressed="false">Critical</button>
+  </div>
+  <label class="sr" for="report-note">Road or landmark note</label>
+  <input id="report-note" type="text" maxlength="140" placeholder="Road or landmark (optional)" autocomplete="off">
+  <div class="row"><button data-act="cancel-report">Cancel</button><button class="go" data-act="save-report">Save pin</button></div>
+</aside>
+
 <div class="compass" id="compass">
   <button data-act="in" aria-label="Zoom in">+</button>
   <button data-act="out" aria-label="Zoom out">−</button>
@@ -156,7 +209,7 @@
   <h3 id="n-near">Places near the view</h3>
   <div class="chips" id="n-chips"></div>
   <ul id="n-places"></ul>
-  <p class="fine">The streets are shown empty: there is no free live traffic feed for Ongole. Weather and air: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>.</p>
+  <p class="fine">The 3D streets stay empty. Live Traffic is an IST time-of-day model, not a live feed. Weather and air: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>.</p>
 </section>
 
 <div class="ridebar" id="ridebar" hidden>
