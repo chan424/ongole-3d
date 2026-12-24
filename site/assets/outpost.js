@@ -15,8 +15,8 @@ uniform vec3 u_sun; uniform float u_night; uniform vec3 u_fog; uniform float u_m
 void main(){
   vec3 n=normalize(v_n); if(!gl_FrontFacing) n=-n;
   float d=max(dot(n, normalize(u_sun)),0.);
-  vec3 day=v_c.rgb*(0.78+0.34*d);
-  vec3 eve=v_c.rgb*(0.62+0.34*d)*vec3(1.08,.88,.64);
+  vec3 day=v_c.rgb*(0.74+0.38*d)*mix(vec3(1.),vec3(1.07,.98,.88),0.32);
+  vec3 eve=v_c.rgb*(0.58+0.36*d)*vec3(1.1,.86,.60);
   vec3 c=mix(day,eve,u_night);
   if(v_m>2.5 && v_m<3.5) c=mix(c, v_c.rgb*1.35+vec3(.28,.18,.05), max(u_night,0.55));
   if(v_m>4.5 && v_m<5.5) c+=v_c.rgb*(0.22+0.38*u_night)+vec3(.1,.06,.01)*(0.3+u_night);

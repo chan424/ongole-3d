@@ -84,6 +84,23 @@ function church() {
   g.box(3.62, 3.78, -0.08, 0.08, 4.65, 7.2, [0.95, 0.2, 0.15], MAT.lamp, ""), g.box(3.62, 3.78, -0.5, 0.5, 6.3, 6.46, [0.95, 0.2, 0.15], MAT.lamp, "");
   return g;
 }
+/** Concrete bench with a back, as on town pavements. */
+function bench() {
+  const g = new Geo(400), C = [0.62, 0.6, 0.56], W = [0.55, 0.42, 0.28];
+  g.box(-0.85, 0.85, -0.28, 0.28, 0.38, 0.48, W, MAT.concrete, "");
+  g.box(-0.85, 0.85, 0.2, 0.3, 0.48, 0.92, W, MAT.concrete, "");
+  for (const x of [-0.7, 0.7]) g.box(x - 0.06, x + 0.06, -0.24, 0.24, 0, 0.4, C, MAT.concrete);
+  return g;
+}
+/** Open bus shelter with a sheet roof, common on Kurnool Road and Trunk Road. */
+function shelter() {
+  const g = new Geo(800), P = [0.42, 0.44, 0.46], R = [0.55, 0.22, 0.16];
+  for (const x of [-1.6, 1.6]) for (const y of [-0.7, 0.7]) g.lathe(x, y, 0, [[0.07, 0], [0.06, 2.45]], 6, P, MAT.metal);
+  g.quad([-1.8, -0.85, 2.45], [1.8, -0.85, 2.45], [1.8, 0.85, 2.62], [-1.8, 0.85, 2.62], [0, -0.2, 1], R, MAT.sheet);
+  g.box(-1.7, 1.7, 0.62, 0.72, 0.4, 2.4, [0.72, 0.78, 0.82], MAT.glass, "");
+  g.box(-0.7, 0.7, -0.22, 0.22, 0.38, 0.48, [0.55, 0.42, 0.28], MAT.concrete, "");
+  return g;
+}
 const guard = (g) => (g.i.some((i) => i >= g.n) ? new Geo() : g);
-export const PROPS = { pole, palm, temple, mosque, church };
+export const PROPS = { pole, palm, temple, mosque, church, bench, shelter };
 export const make = (name) => guard(PROPS[name]());

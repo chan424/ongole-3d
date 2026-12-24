@@ -5,7 +5,7 @@ or ride 11 km from the railway station to the SSN / RGUKT campus.
 
 **Open the map: https://chan424.github.io/ongole-3d/**
 
-The same page also opens the other three RGUKT campuses — RK Valley, Nuzvid and Srikakulam — from the campus switcher or the search box. Search finds each campus, its aliases such as IIIT Nuzvid or SSN, and landmarks such as the Main Gate, Academic Blocks, Central Library, Auditorium, hostels and Sports Ground. Each campus can be orbited from the air or walked at street level. Tirupati and Tirumala are a featured destination from search or the Tirupati fly option; the page still opens in Ongole, and the four RGUKT campuses stay the main switcher. Search also finds villages, mandals and all 26 Andhra Pradesh districts. *AP Villages* stays off until you turn it on.
+The same page also opens the other three RGUKT campuses — RK Valley, Nuzvid and Srikakulam — from the campus switcher or the search box. Campus buildings now carry framed windows, parapets, entrance porches, plazas, flagpoles, tanks, lamps and sports courts, and the Ongole streets have benches and bus shelters. Search finds each campus, its aliases such as IIIT Nuzvid or SSN, and landmarks such as the Main Gate, Academic Blocks, Central Library, Auditorium, hostels and Sports Ground. Each campus can be orbited from the air or walked at street level. Tirupati and Tirumala are a featured destination from search or the Tirupati fly option; the page still opens in Ongole, and the four RGUKT campuses stay the main switcher. Search also finds villages, mandals and all 26 Andhra Pradesh districts. *AP Villages* stays off until you turn it on.
 
 ![Ongole from above, with buildings in 3D and bilingual road signs](docs/map.jpg)
 
@@ -44,7 +44,7 @@ Camera markers and some place cards show real photographs.
 - **The 3D streets are empty.** There is no free live traffic feed for Ongole. *Live Traffic* draws an IST time-of-day model of corridor congestion, with estimated speed and delay. It is not a sensor feed. The *Live traffic* links still open Google Maps.
 - **Town potholes** are mapped reference notes for known rough stretches, plus any pins you save with *Report Pothole*. Those pins stay in this browser only.
 - The SSN / RGUKT campus is modelled by hand. The plan (blocks, drives, courts, ground, gate) is traced from the satellite photo; storeys, arches, domes, gate, statue, painted walls and garden tables follow photographs. Heights and small details are approximate.
-- RK Valley, Nuzvid and Srikakulam are walkable campus scenes built from published layouts and photographs. They are not satellite surveys.
+- RK Valley, Nuzvid and Srikakulam are walkable campus scenes built from published layouts and photographs. Facades, gates, plazas and street furniture are modelled approximations. They are not satellite surveys.
 - Tirupati and Tirumala sit on the satellite photo of the Seshachalam hills. The Venkateswara temple, ghat road, Alipiri footpath and town landmarks are modelled on that ground. Heights and small details are approximate. The page still opens in Ongole.
 - Temples, mosques and churches get a typical roof for their kind. The Jewett church is coloured after photographs.
 - Weather and air quality are model values for the town from Open-Meteo, not a sensor on a street.

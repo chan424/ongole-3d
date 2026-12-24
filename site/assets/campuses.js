@@ -72,23 +72,37 @@ function bounds(ring) {
   const xs = ring.map((p) => p[0]), ys = ring.map((p) => p[1]);
   return { x: (Math.min(...xs) + Math.max(...xs)) / 2, y: (Math.min(...ys) + Math.max(...ys)) / 2, w: Math.max(...xs) - Math.min(...xs) + 2, d: Math.max(...ys) - Math.min(...ys) + 2 };
 }
+const FRAME = [0.86, 0.84, 0.78], SILL = [0.72, 0.7, 0.66], PLINTH = [0.58, 0.54, 0.48];
 function walls(g, ring, h, col) {
   for (let i = 0; i < ring.length; i++) {
     const [x0, y0] = ring[i], [x1, y1] = ring[(i + 1) % ring.length];
     const len = Math.hypot(x1 - x0, y1 - y0) || 1;
     const nx = (y1 - y0) / len, ny = (x0 - x1) / len;
     g.quad([x0, y0, 0], [x1, y1, 0], [x1, y1, h], [x0, y0, h], [nx, ny, 0], col, MAT.plaster);
-    if (len < 7) continue;
+    g.quad([x0 + nx * 0.04, y0 + ny * 0.04, 0], [x1 + nx * 0.04, y1 + ny * 0.04, 0], [x1 + nx * 0.04, y1 + ny * 0.04, 0.42], [x0 + nx * 0.04, y0 + ny * 0.04, 0.42], [nx, ny, 0], PLINTH, MAT.concrete);
+    if (len < 5.5) continue;
     const floors = Math.max(1, Math.round(h / 3.15));
     const ux = (x1 - x0) / len, uy = (y1 - y0) / len;
     for (let f = 0; f < floors; f++) {
-      const z = f * 3.15 + 1.05;
-      for (let t = 1.4; t < len - 2.2; t += 2.7) {
-        const ax = x0 + ux * t + nx * 0.06, ay = y0 + uy * t + ny * 0.06;
-        const bx = ax + ux * 1.15, by = ay + uy * 1.15;
-        g.quad([ax, ay, z], [bx, by, z], [bx, by, z + 1.35], [ax, ay, z + 1.35], [nx, ny, 0], GLASS, MAT.glass);
+      const z = f * 3.15 + 0.95;
+      g.quad([x0 + nx * 0.03, y0 + ny * 0.03, f * 3.15 + 3.02], [x1 + nx * 0.03, y1 + ny * 0.03, f * 3.15 + 3.02], [x1 + nx * 0.03, y1 + ny * 0.03, f * 3.15 + 3.14], [x0 + nx * 0.03, y0 + ny * 0.03, f * 3.15 + 3.14], [nx, ny, 0], FRAME, MAT.plaster);
+      for (let t = 1.15; t < len - 2.05; t += 2.55) {
+        const ax = x0 + ux * t, ay = y0 + uy * t, bx = ax + ux * 1.22, by = ay + uy * 1.22;
+        const ox = nx * 0.07, oy = ny * 0.07, ix = nx * 0.02, iy = ny * 0.02;
+        g.quad([ax - ux * 0.08 + ox, ay - uy * 0.08 + oy, z - 0.08], [bx + ux * 0.08 + ox, by + uy * 0.08 + oy, z - 0.08], [bx + ux * 0.08 + ox, by + uy * 0.08 + oy, z + 1.48], [ax - ux * 0.08 + ox, ay - uy * 0.08 + oy, z + 1.48], [nx, ny, 0], FRAME, MAT.plaster);
+        g.quad([ax + ix, ay + iy, z], [bx + ix, by + iy, z], [bx + ix, by + iy, z + 1.32], [ax + ix, ay + iy, z + 1.32], [nx, ny, 0], GLASS, MAT.glass);
+        g.quad([ax - ux * 0.1 + nx * 0.12, ay - uy * 0.1 + ny * 0.12, z - 0.1], [bx + ux * 0.1 + nx * 0.12, by + uy * 0.1 + ny * 0.12, z - 0.1], [bx + ux * 0.1 + nx * 0.12, by + uy * 0.1 + ny * 0.12, z - 0.02], [ax - ux * 0.1 + nx * 0.12, ay - uy * 0.1 + ny * 0.12, z - 0.02], [nx, ny, 0.2], SILL, MAT.concrete);
       }
     }
+  }
+}
+function parapet(g, ring, h, col) {
+  for (let i = 0; i < ring.length; i++) {
+    const [x0, y0] = ring[i], [x1, y1] = ring[(i + 1) % ring.length];
+    const len = Math.hypot(x1 - x0, y1 - y0) || 1;
+    const nx = (y1 - y0) / len, ny = (x0 - x1) / len;
+    g.quad([x0, y0, h], [x1, y1, h], [x1, y1, h + 0.72], [x0, y0, h + 0.72], [nx, ny, 0], col, MAT.plaster);
+    g.quad([x0 - nx * 0.08, y0 - ny * 0.08, h + 0.72], [x1 - nx * 0.08, y1 - ny * 0.08, h + 0.72], [x1 + nx * 0.16, y1 + ny * 0.16, h + 0.72], [x0 + nx * 0.16, y0 + ny * 0.16, h + 0.72], [0, 0, 1], col, MAT.plaster);
   }
 }
 function roofOf(col) {
@@ -136,6 +150,7 @@ function footprint(g, origin, lnglat, floors, col, holes = [], roof) {
     if (holeRings.some((hr) => inside(mid, hr))) continue;
     tri(g, [a[0], a[1], h], [b[0], b[1], h], [c[0], c[1], h], [0, 0, 1], roof, MAT.roof);
   }
+  parapet(g, ring, h, roof);
   const box = bounds(ring);
   return { ...box, h };
 }
@@ -176,6 +191,7 @@ function courtOn(g, origin, lnglat, floors, col, roof) {
     tri(g, [a[0], a[1], h], [b[0], b[1], h], [c[0], c[1], h], [0, 0, 1], roof, MAT.roof);
   }
   g.quad([inner[0][0], inner[0][1], 0.04], [inner[1][0], inner[1][1], 0.04], [inner[2]?.[0] ?? inner[0][0], inner[2]?.[1] ?? inner[0][1], 0.04], [inner[3]?.[0] ?? inner[1][0], inner[3]?.[1] ?? inner[1][1], 0.04], [0, 0, 1], [0.45, 0.52, 0.34], MAT.matte);
+  parapet(g, ring, h, roof);
   const box = bounds(ring);
   return { ...box, h };
 }
@@ -185,24 +201,86 @@ function block(g, x, y, w, d, floors, col, yaw = 0, roof) {
   g.at(x, y, 0, yaw);
   const h = floors * 3.15;
   g.box(-w / 2, w / 2, -d / 2, d / 2, 0, h, col, MAT.plaster);
-  g.box(-w / 2 - 0.25, w / 2 + 0.25, -d / 2 - 0.25, d / 2 + 0.25, h, h + 0.38, roof, MAT.roof, "z");
+  g.box(-w / 2 - 0.08, w / 2 + 0.08, -d / 2 - 0.08, d / 2 + 0.08, 0, 0.4, PLINTH, MAT.concrete, "z");
+  g.box(-w / 2 - 0.28, w / 2 + 0.28, -d / 2 - 0.28, d / 2 + 0.28, h, h + 0.22, roof, MAT.roof, "z");
+  g.box(-w / 2 - 0.12, w / 2 + 0.12, -d / 2 - 0.12, d / 2 + 0.12, h + 0.22, h + 0.92, roof, MAT.plaster, "z");
   const floorsN = floors;
   for (let f = 0; f < floorsN; f++) {
-    const z = f * 3.15 + 1.05;
-    for (let px = -w / 2 + 1.3; px < w / 2 - 1.4; px += 2.6) {
-      g.quad([px, d / 2 + 0.05, z], [px + 1.15, d / 2 + 0.05, z], [px + 1.15, d / 2 + 0.05, z + 1.35], [px, d / 2 + 0.05, z + 1.35], [0, 1, 0], GLASS, MAT.glass);
-      g.quad([px, -d / 2 - 0.05, z], [px + 1.15, -d / 2 - 0.05, z], [px + 1.15, -d / 2 - 0.05, z + 1.35], [px, -d / 2 - 0.05, z + 1.35], [0, -1, 0], GLASS, MAT.glass);
+    const z = f * 3.15 + 0.95;
+    g.box(-w / 2, w / 2, d / 2 + 0.02, d / 2 + 0.08, f * 3.15 + 3.02, f * 3.15 + 3.14, FRAME, MAT.plaster, "z");
+    g.box(-w / 2, w / 2, -d / 2 - 0.08, -d / 2 - 0.02, f * 3.15 + 3.02, f * 3.15 + 3.14, FRAME, MAT.plaster, "z");
+    for (let px = -w / 2 + 1.15; px < w / 2 - 1.35; px += 2.5) {
+      for (const face of [1, -1]) {
+        const yf = face * (d / 2);
+        g.quad([px - 0.08, yf + face * 0.08, z - 0.08], [px + 1.28, yf + face * 0.08, z - 0.08], [px + 1.28, yf + face * 0.08, z + 1.48], [px - 0.08, yf + face * 0.08, z + 1.48], [0, face, 0], FRAME, MAT.plaster);
+        g.quad([px, yf + face * 0.03, z], [px + 1.2, yf + face * 0.03, z], [px + 1.2, yf + face * 0.03, z + 1.32], [px, yf + face * 0.03, z + 1.32], [0, face, 0], GLASS, MAT.glass);
+        g.box(px - 0.1, px + 1.3, Math.min(yf, yf + face * 0.16), Math.max(yf, yf + face * 0.16), z - 0.12, z - 0.02, SILL, MAT.concrete, "");
+      }
     }
   }
+  g.box(-1.6, 1.6, d / 2, d / 2 + 1.7, 0, 0.18, [0.62, 0.58, 0.52], MAT.concrete);
+  g.box(-1.8, 1.8, d / 2 + 1.55, d / 2 + 1.85, 2.55, 2.78, roof, MAT.plaster, "");
+  for (const px of [-1.55, 1.55]) g.lathe(px, d / 2 + 1.55, 0, [[0.16, 0], [0.14, 2.55]], 8, WHITE, MAT.plaster);
   g.at();
-  return { x, y, w: w + 2, d: d + 2, h, yaw };
+  return { x, y, w: w + 2, d: d + 2, h: h + 0.92, yaw };
 }
 
 function tree(g, x, y, h = 7, mango = false) {
   g.at();
-  g.lathe(x, y, 0, [[0.22, 0], [0.14, h * 0.42]], 6, [0.38, 0.28, 0.18], 0);
-  const leaf = mango ? [0.3, 0.5, 0.16] : LEAF;
-  g.lathe(x, y, h * 0.32, [[h * 0.3, 0], [h * 0.38, h * 0.2], [h * 0.24, h * 0.46], [0.06, h * 0.58]], 8, leaf, 0);
+  const trunk = mango ? [0.4, 0.28, 0.16] : [0.36, 0.26, 0.16];
+  g.lathe(x, y, 0, [[0.26, 0], [0.16, h * 0.38], [0.12, h * 0.48]], 7, trunk, 0);
+  const leaf = mango ? [0.32, 0.52, 0.16] : LEAF;
+  const shade = mango ? [0.24, 0.42, 0.14] : [0.22, 0.42, 0.16];
+  g.lathe(x, y, h * 0.34, [[h * 0.28, 0], [h * 0.4, h * 0.18], [h * 0.26, h * 0.42], [0.08, h * 0.56]], 9, leaf, 0);
+  g.lathe(x + h * 0.12, y - h * 0.06, h * 0.4, [[h * 0.16, 0], [h * 0.22, h * 0.12], [0.05, h * 0.28]], 7, shade, 0);
+  g.lathe(x - h * 0.1, y + h * 0.08, h * 0.38, [[h * 0.14, 0], [h * 0.2, h * 0.1], [0.04, h * 0.24]], 7, leaf, 0);
+}
+
+function lamp(g, x, y) {
+  g.at();
+  g.lathe(x, y, 0, [[0.12, 0], [0.07, 6.6]], 6, [0.32, 0.36, 0.34], MAT.metal);
+  g.box(x - 0.42, x + 0.42, y - 0.12, y + 0.12, 6.5, 6.68, [0.92, 0.88, 0.72], MAT.lamp, "");
+}
+
+function tank(g, x, y, z = 0) {
+  g.at();
+  if (z > 1) for (const [dx, dy] of [[-0.7, -0.7], [0.7, -0.7], [0.7, 0.7], [-0.7, 0.7]]) g.lathe(x + dx, y + dy, 0, [[0.1, 0], [0.08, z]], 5, [0.5, 0.5, 0.48], MAT.metal);
+  g.lathe(x, y, z, [[1.15, 0], [1.15, 0.35], [1.35, 0.45], [1.35, 2.15], [1.15, 2.28], [0.2, 2.4]], 12, [0.78, 0.8, 0.82], MAT.metal);
+}
+
+function flag(g, x, y) {
+  g.at();
+  g.lathe(x, y, 0, [[0.55, 0], [0.55, 0.28], [0.12, 0.36], [0.08, 12.4], [0.14, 12.5], [0.02, 12.8]], 8, [0.9, 0.9, 0.88], MAT.metal);
+  [[1, 0.45, 0.1], [0.97, 0.97, 0.97], [0.05, 0.45, 0.15]].forEach((c, i) => {
+    g.quad([x + 0.1, y, 12.2 - i * 0.7], [x + 2.5, y, 12.2 - i * 0.7], [x + 2.5, y, 11.5 - i * 0.7], [x + 0.1, y, 11.5 - i * 0.7], [0, 1, 0.08], c, MAT.flag);
+  });
+}
+
+function plaza(g, x, y, r = 16) {
+  g.at();
+  g.lathe(x, y, 0, [[r, 0], [r, 0.08], [r * 0.72, 0.1]], 24, [0.7, 0.64, 0.54], MAT.brick);
+  g.lathe(x, y, 0.08, [[r * 0.28, 0], [r * 0.28, 0.12]], 16, [0.42, 0.5, 0.32], MAT.matte);
+}
+
+function courtPad(g, x, y, w, d, col) {
+  g.at();
+  g.box(x - w / 2, x + w / 2, y - d / 2, y + d / 2, 0, 0.06, col, MAT.concrete);
+  const line = [0.94, 0.94, 0.9];
+  g.box(x - w / 2 + 0.4, x + w / 2 - 0.4, y - d / 2 + 0.35, y - d / 2 + 0.42, 0.06, 0.08, line, MAT.matte, "");
+  g.box(x - w / 2 + 0.4, x + w / 2 - 0.4, y + d / 2 - 0.42, y + d / 2 - 0.35, 0.06, 0.08, line, MAT.matte, "");
+  g.box(x - w / 2 + 0.35, x - w / 2 + 0.42, y - d / 2 + 0.4, y + d / 2 - 0.4, 0.06, 0.08, line, MAT.matte, "");
+  g.box(x + w / 2 - 0.42, x + w / 2 - 0.35, y - d / 2 + 0.4, y + d / 2 - 0.4, 0.06, 0.08, line, MAT.matte, "");
+}
+
+function walkway(g, x0, y0, x1, y1) {
+  const L = Math.hypot(x1 - x0, y1 - y0) || 1, a = Math.atan2(y1 - y0, x1 - x0);
+  g.at((x0 + x1) / 2, (y0 + y1) / 2, 0, a);
+  g.box(-L / 2, L / 2, -1.5, 1.5, 0, 0.08, [0.66, 0.62, 0.54], MAT.concrete);
+  g.box(-L / 2, L / 2, -1.7, -1.45, 2.55, 2.72, [0.78, 0.42, 0.28], MAT.sheet, "");
+  g.box(-L / 2, L / 2, 1.45, 1.7, 2.55, 2.72, [0.78, 0.42, 0.28], MAT.sheet, "");
+  g.quad([-L / 2, -1.7, 2.72], [L / 2, -1.7, 2.72], [L / 2, 1.7, 2.72], [-L / 2, 1.7, 2.72], [0, 0, 1], [0.74, 0.38, 0.26], MAT.sheet);
+  for (let s = -L / 2 + 1.2; s < L / 2; s += 3.4) for (const y of [-1.45, 1.45]) g.lathe(s, y, 0, [[0.09, 0], [0.08, 2.55]], 6, [0.55, 0.52, 0.48], MAT.metal);
+  g.at();
 }
 
 function gate(g, x, y, yaw, kind) {
@@ -210,21 +288,29 @@ function gate(g, x, y, yaw, kind) {
   if (kind === "arch") {
     g.box(-15, -10.5, -3.4, 3.4, 0, 8.2, CREAM, MAT.plaster);
     g.box(10.5, 15, -3.4, 3.4, 0, 8.2, CREAM, MAT.plaster);
+    g.box(-10.6, 10.6, -1.1, 1.1, 6.6, 8.0, TERR, MAT.plaster, "");
     g.box(-15.4, 15.4, -2.6, 2.6, 7.4, 9.2, TERR, MAT.plaster, "");
     g.box(-11, 11, 2.7, 3.05, 7.7, 8.7, GOLD, MAT.metal, "");
     g.lathe(-13.2, 0, 9.2, [[1.1, 0], [1.1, 0.6], [0.15, 1.4]], 10, GOLD, MAT.metal);
     g.lathe(13.2, 0, 9.2, [[1.1, 0], [1.1, 0.6], [0.15, 1.4]], 10, GOLD, MAT.metal);
+    for (const s of [-1, 1]) g.box(Math.min(s * 12.0, s * 13.4), Math.max(s * 12.0, s * 13.4), 3.42, 3.55, 1.15, 2.55, GLASS, MAT.glass, "");
   } else if (kind === "colonnade") {
     g.box(-18, -14.5, -3.2, 3.2, 0, 6.8, CREAM, MAT.plaster);
     g.box(14.5, 18, -3.2, 3.2, 0, 6.8, CREAM, MAT.plaster);
-    for (const px of [-10, -6, -2, 2, 6, 10]) g.box(px - 0.45, px + 0.45, -1.05, 1.05, 0, 6.2, WHITE, MAT.plaster);
+    for (const px of [-10, -6, -2, 2, 6, 10]) {
+      g.box(px - 0.45, px + 0.45, -1.05, 1.05, 0, 6.2, WHITE, MAT.plaster);
+      g.lathe(px, 0, 6.2, [[0.55, 0], [0.62, 0.18], [0.4, 0.32]], 8, WHITE, MAT.plaster);
+    }
     g.box(-18.5, 18.5, -2.3, 2.3, 6.1, 7.5, BRICK, MAT.plaster, "");
     g.box(-12, 12, 2.4, 2.7, 6.35, 7.2, GOLD, MAT.metal, "");
   } else {
     g.box(-14, -10, -2.8, 2.8, 0, 6.4, WHITE, MAT.plaster);
     g.box(10, 14, -2.8, 2.8, 0, 6.4, WHITE, MAT.plaster);
+    g.box(-10.2, 10.2, -0.9, 0.9, 5.4, 6.5, TEAL, MAT.plaster, "");
     g.box(-14.5, 14.5, -1.8, 1.8, 5.8, 7.1, TEAL, MAT.plaster, "");
     g.box(-9, 9, 1.9, 2.2, 6.05, 6.85, GOLD, MAT.metal, "");
+    g.lathe(-12, 0, 7.1, [[0.7, 0], [0.7, 0.4], [0.12, 1.05]], 8, GOLD, MAT.metal);
+    g.lathe(12, 0, 7.1, [[0.7, 0], [0.7, 0.4], [0.12, 1.05]], 8, GOLD, MAT.metal);
   }
   g.at();
 }
@@ -351,9 +437,66 @@ const RKV_COURTS = {
   "Old campus Girls hostel 2": [3, WHITE],
 };
 
+function dressCampus(g, id, at) {
+  const spots = {
+    rkv: {
+      plaza: [78.5384, 14.33515],
+      flag: [78.53855, 14.33505],
+      tanks: [[78.5367, 14.3340], [78.5385, 14.3344], [78.5403, 14.3342]],
+      lamps: [[78.5397, 14.3336], [78.5393, 14.3342], [78.5388, 14.3348], [78.5384, 14.3354], [78.5376, 14.3353]],
+      courts: [[78.5378, 14.33725, 28, 16, [0.42, 0.55, 0.38]], [78.5384, 14.33705, 18, 10, [0.72, 0.42, 0.32]]],
+      walks: [[78.5381, 14.3349, 78.5387, 14.3354]],
+      trees: [[78.5382, 14.3350, 8.1, true], [78.5387, 14.3353, 7.4, false], [78.5395, 14.3348, 6.8, true], [78.5372, 14.3358, 7.6, false], [78.5398, 14.3356, 8.4, true], [78.5369, 14.3344, 6.5, false]],
+    },
+    nuzvid: {
+      plaza: [80.8214, 16.7921],
+      flag: [80.82155, 16.7920],
+      tanks: [[80.8254, 16.7926], [80.8256, 16.7916], [80.8226, 16.7941]],
+      lamps: [[80.8222, 16.7908], [80.8220, 16.7914], [80.8216, 16.7919], [80.8213, 16.7924], [80.8225, 16.7931]],
+      courts: [[80.8196, 16.7934, 32, 18, [0.4, 0.54, 0.36]], [80.8199, 16.7931, 16, 9, [0.7, 0.4, 0.3]]],
+      walks: [[80.8212, 16.7917, 80.8218, 16.7923]],
+      trees: [[80.8210, 16.7920, 7.8, true], [80.8216, 16.7926, 7.2, false], [80.8228, 16.7930, 8.0, true], [80.8206, 16.7928, 6.6, false], [80.8234, 16.7922, 7.5, true]],
+    },
+    sklm: {
+      plaza: [83.82535, 18.28885],
+      flag: [83.82545, 18.2887],
+      tanks: [[83.8265, 18.2901], [83.8274, 18.2894], [83.8257, 18.2880]],
+      lamps: [[83.8258, 18.2869], [83.8257, 18.2875], [83.8256, 18.2882], [83.8254, 18.2888], [83.8251, 18.2886]],
+      courts: [[83.8242, 18.2874, 30, 16, [0.41, 0.54, 0.37]], [83.8245, 18.28715, 16, 9, [0.71, 0.41, 0.31]]],
+      walks: [[83.8252, 18.2884, 83.8257, 18.2889]],
+      trees: [[83.8251, 18.2887, 7.6, true], [83.8256, 18.2883, 8.2, false], [83.8248, 18.2882, 6.8, true], [83.8260, 18.2888, 7.1, false], [83.8259, 18.2876, 7.8, true]],
+    },
+  }[id];
+  if (!spots) return;
+  const [px, py] = at(...spots.plaza);
+  plaza(g, px, py, id === "sklm" ? 18 : 15);
+  const [fx, fy] = at(...spots.flag);
+  flag(g, fx, fy);
+  for (const [lng, lat] of spots.tanks) {
+    const [x, y] = at(lng, lat);
+    tank(g, x, y, 12.6);
+  }
+  for (const [lng, lat] of spots.lamps) {
+    const [x, y] = at(lng, lat);
+    lamp(g, x, y);
+  }
+  for (const [lng, lat, w, d, col] of spots.courts) {
+    const [x, y] = at(lng, lat);
+    courtPad(g, x, y, w, d, col);
+  }
+  for (const [a, b, c, d] of spots.walks) {
+    const [x0, y0] = at(a, b), [x1, y1] = at(c, d);
+    walkway(g, x0, y0, x1, y1);
+  }
+  for (const [lng, lat, h, mango] of spots.trees) {
+    const [x, y] = at(lng, lat);
+    tree(g, x, y, h, mango);
+  }
+}
+
 export function buildCampus(id) {
   const meta = CAMPUSES[id];
-  const g = new Geo(120000);
+  const g = new Geo(280000);
   const solids = [];
   const add = (b) => b && solids.push(b);
   const at = (lng, lat) => toLocal(meta.origin, lng, lat);
@@ -436,5 +579,6 @@ export function buildCampus(id) {
       tree(g, x, y, 6.5);
     }
   }
+  dressCampus(g, id, at);
   return { geo: g, solids, meta, marks: campusMarks(id) };
 }

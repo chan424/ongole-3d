@@ -238,7 +238,7 @@ export function townLayer(world, treeBytes, places = [], { shift = {}, rails = [
     if (!c) {
       const x = Math.floor(k / 1e5), y = k % 1e5, my = (y + 0.5) / N;
       const mpu = 1 / (40075016.686 * Math.cos((latOf(my) * Math.PI) / 180)); // mercator units per metre
-      cells.set(k, (c = { x, y, ox: x / N, oy: y / N, mpu, size: 1 / N / mpu, builds: [], trees: [], palms: [], segs: [], ups: [], rails: [], path: [], level: 0, top: 6, rise: 0 }));
+      cells.set(k, (c = { x, y, ox: x / N, oy: y / N, mpu, size: 1 / N / mpu, builds: [], trees: [], palms: [], segs: [], ups: [], rails: [], path: [], level: 0, top: 6, rise: 0, furniture: null }));
     }
     return c;
   };
@@ -499,9 +499,16 @@ export function townLayer(world, treeBytes, places = [], { shift = {}, rails = [
         if (b.seed % 10 < 7 && room.every((v) => inside(...v))) m.block(room, b.h, b.h + 2.3, b, 2);
         const tx = b.cx + ux * (k + 2.6), ty = b.cy + uy * (k + 2.6);
         if (b.seed % 10 < 8 && inside(tx + 1, ty) && inside(tx - 1, ty) && inside(tx, ty + 1) && inside(tx, ty - 1)) {
-          const ring = Array.from({ length: 8 }, (_, i) => [tx + 0.62 * Math.cos((-i * Math.PI) / 4), ty + 0.62 * Math.sin((-i * Math.PI) / 4)]);
-          m.block(ring, b.h + 0.5, b.h + 1.8, b, 3);
-          m.block(box(tx, ty, 1.2, 1.2), b.h, b.h + 0.5, b, 2);
+          const ring = Array.from({ length: 12 }, (_, i) => [tx + 0.68 * Math.cos((-i * Math.PI) / 6), ty + 0.68 * Math.sin((-i * Math.PI) / 6)]);
+          m.block(ring, b.h + 0.55, b.h + 1.95, b, 3);
+          m.block(box(tx, ty, 1.25, 1.25), b.h, b.h + 0.55, b, 2);
+          if (b.seed % 3 === 0) {
+            const sx = tx - ux * 2.1, sy = ty - uy * 2.1;
+            if (inside(sx, sy)) {
+              const ring2 = Array.from({ length: 10 }, (_, i) => [sx + 0.5 * Math.cos((-i * Math.PI) / 5), sy + 0.5 * Math.sin((-i * Math.PI) / 5)]);
+              m.block(ring2, b.h + 0.4, b.h + 1.45, b, 3);
+            }
+          }
         }
       }
     }
@@ -736,6 +743,32 @@ export function townLayer(world, treeBytes, places = [], { shift = {}, rails = [
     gl.enableVertexAttribArray(0), gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
     gl.bindVertexArray(null);
     return { bufs: [ib, lb], vao: propVao(props.pole, ib), n: inst.length / 8, wire, wn: line.length / 3 };
+  }
+  /** Benches and bus shelters beside the wider streets. */
+  function furniture(c) {
+    const benches = [], shelters = [];
+    const clear = (x, y) => !world.blocked((c.ox + x * c.mpu) * 360 - 180, latOf(c.oy + y * c.mpu), 1);
+    for (const seg of c.segs) {
+      const [a, b, hw, s0, k] = seg;
+      if (hw < 3.1 || /track|path|motorway|service|footway/.test(k) || (a[0] > 79.9672 && a[0] < 79.9712 && a[1] > 15.5355 && a[1] < 15.5396)) continue;
+      const p = [(mercX(a[0]) - c.ox) / c.mpu, (mercY(a[1]) - c.oy) / c.mpu], q = [(mercX(b[0]) - c.ox) / c.mpu, (mercY(b[1]) - c.oy) / c.mpu];
+      const L = Math.hypot(q[0] - p[0], q[1] - p[1]), ux = (q[0] - p[0]) / L, uy = (q[1] - p[1]) / L;
+      const heading = Math.atan2(-uy, -ux);
+      for (let s = Math.ceil((s0 - 40) / 80) * 80 + 40 - s0; s < L; s += 80) {
+        if (s < 0) continue;
+        const o = hw + 1.15, x = p[0] + ux * s + uy * o, y = p[1] + uy * s - ux * o;
+        if (!clear(x, y)) continue;
+        const wide = /trunk|primary|secondary/.test(k);
+        if (wide && ((s0 + s) | 0) % 160 < 80) shelters.push(x, y, 0, heading, 1, 1, 1, 1);
+        else benches.push(x, y, 0, heading, 1, 1, 1, 1);
+      }
+    }
+    const pack = (arr, mesh) => {
+      if (!arr.length) return null;
+      const ib = buffer(gl.ARRAY_BUFFER, new Float32Array(arr));
+      return { buf: ib, vao: propVao(mesh, ib), n: arr.length / 8 };
+    };
+    return { benches: pack(benches, props.bench), shelters: pack(shelters, props.shelter) };
   }
   /** Temple towers, domes and steeples on places of worship. */
   function roofs(c) {
@@ -1002,9 +1035,9 @@ export function townLayer(world, treeBytes, places = [], { shift = {}, rails = [
       gl.drawBuffers([gl.NONE]);
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       gl.bindVertexArray(null);
-      for (const k of ["pole", "palm", "temple", "mosque", "church"]) {
+      for (const k of ["pole", "palm", "temple", "mosque", "church", "bench", "shelter"]) {
         props[k] = propMesh(make(k));
-        if (k !== "pole") props[k].lo = propMesh(simplify(make(k), k === "palm" ? 0.5 : 0.25));
+        if (k !== "pole" && k !== "bench" && k !== "shelter") props[k].lo = propMesh(simplify(make(k), k === "palm" ? 0.5 : 0.25));
         if (k === "palm") props[k].far = propMesh(simplify(make(k), 0.8));
       }
       for (const p of model.parts) (p.far = whole(p.make(false))), (p.near = null);
@@ -1016,7 +1049,7 @@ export function townLayer(world, treeBytes, places = [], { shift = {}, rails = [
       gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
       gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
       sharpen(gl.TEXTURE_2D_ARRAY);
-      for (const c of cells.values()) c.body = c.extra = c.road = c.way = c.deck = c.apron = c.fence = c.scrub = c.grove = c.tex = c.pole = c.sign = c.holy = null, (c.level = 0);
+      for (const c of cells.values()) c.body = c.extra = c.road = c.way = c.deck = c.apron = c.fence = c.scrub = c.grove = c.tex = c.pole = c.sign = c.holy = c.furniture = null, (c.level = 0);
     },
     /** Let go of everything large when the page is left. */
     free() {
@@ -1026,13 +1059,15 @@ export function townLayer(world, treeBytes, places = [], { shift = {}, rails = [
     onRemove() {
       for (const c of cells.values()) {
         drop(c.body), drop(c.extra), drop(c.road), drop(c.deck), drop(c.way), drop(c.apron), drop(c.fence), drop(c.pole), drop(c.sign);
+        if (c.furniture?.benches) gl.deleteBuffer(c.furniture.benches.buf), gl.deleteVertexArray(c.furniture.benches.vao);
+        if (c.furniture?.shelters) gl.deleteBuffer(c.furniture.shelters.buf), gl.deleteVertexArray(c.furniture.shelters.vao);
         if (c.sign) gl.deleteTexture(c.sign.tex);
         for (const s of c.scrub?.list ?? []) gl.deleteVertexArray(s.vao);
         c.scrub?.bufs.forEach((b) => gl.deleteBuffer(b));
         c.grove?.bufs.forEach((b) => gl.deleteBuffer(b));
         c.grove?.vaos.forEach((v) => gl.deleteVertexArray(v));
         if (c.tex) gl.deleteTexture(c.tex);
-        c.body = c.extra = c.road = c.way = c.deck = c.apron = c.fence = c.scrub = c.grove = c.tex = c.pole = c.sign = c.holy = null;
+        c.body = c.extra = c.road = c.way = c.deck = c.apron = c.fence = c.scrub = c.grove = c.tex = c.pole = c.sign = c.holy = c.furniture = null;
       }
       Object.values(P).forEach((p) => gl.deleteProgram(p.p));
     },
@@ -1172,6 +1207,7 @@ export function townLayer(world, treeBytes, places = [], { shift = {}, rails = [
         want("scrub", this.street && low < 60 && c.tint && c.d < 130, scrub);
         want("fence", c.d < REACH.prop * 0.4 && c.builds.length && c.body, fences);
         want("pole", c.d < REACH.prop && c.segs.length && zoom > 15.8, poles);
+        want("furniture", c.d < REACH.prop && c.segs.length && zoom > 16.1, furniture);
         want("holy", c.builds.length && c.body, roofs);
         want("sign", c.d < REACH.board && c.builds.length && zoom > 15.8, signs);
         if (c.pending) busy() ? (more = true) : applyPicture(c);
@@ -1334,6 +1370,8 @@ export function townLayer(world, treeBytes, places = [], { shift = {}, rails = [
         for (const c of seen) {
           if (c.holy && c.d < 4000) for (const o of c.holy.list) bind(u, c), many(o.vao, props[o.kind].n, o.n, gl.UNSIGNED_INT);
           if (c.pole?.n && c.d < REACH.prop) bind(u, c), many(c.pole.vao, props.pole.n, c.pole.n, gl.UNSIGNED_INT);
+          if (c.furniture?.benches && c.d < REACH.prop) bind(u, c), many(c.furniture.benches.vao, props.bench.n, c.furniture.benches.n, gl.UNSIGNED_INT);
+          if (c.furniture?.shelters && c.d < REACH.prop) bind(u, c), many(c.furniture.shelters.vao, props.shelter.n, c.furniture.shelters.n, gl.UNSIGNED_INT);
           if (c.grove?.pn && c.d < REACH.tree) {
             const q = c.grove.palms[c.d < 60 ? 0 : c.d < 260 ? 1 : 2];
             bind(u, c), many(q.vao, q.n, c.grove.pn, gl.UNSIGNED_INT), (tris += (q.n / 3) * c.grove.pn);

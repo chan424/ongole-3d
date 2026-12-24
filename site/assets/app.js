@@ -276,7 +276,7 @@ function makeSigns() {
 }
 function placeSigns() {
   const W = innerWidth, H = innerHeight;
-  const used = ["board", "view", "stone", "card", "now", "nameplate"].map((id) => $(id).getBoundingClientRect()).filter((r) => r.width).map((r) => [r.x, r.y, r.width, r.height]);
+  const used = ["board", "view", "stone", "card", "now", "nameplate", "switch", "fly", "dest", "alertbar", "compass"].map((id) => $(id)?.getBoundingClientRect()).filter((r) => r?.width).map((r) => [r.x, r.y, r.width, r.height]);
   const street = mode === "walk" || mode === "fly" || mode === "ride";
     const eye = street ? (away() ? [walker.lng, walker.lat] : [mover.x, mover.y]) : map.getCenter().toArray();
     const face = street ? (away() ? walker.bearing + walker.look : mover.bearing + mover.look) : 0;
@@ -794,15 +794,19 @@ function search(q) {
       li.id = `r${i}`;
       li.role = "option";
       li.setAttribute("aria-selected", String(i === pick));
+      const nm = document.createElement("span");
+      nm.className = "nm";
+      nm.textContent = p.name;
       const s = document.createElement("small");
       s.textContent = p.group;
-      li.append(p.name, s);
+      li.append(nm, s);
       li.onpointerdown = (e) => (e.preventDefault(), choose(i));
       return li;
     }),
   );
   box.hidden = false;
   $("q").setAttribute("aria-expanded", "true");
+  document.body.classList.add("search-open");
   mark();
 }
 function mark() {
@@ -812,6 +816,7 @@ function mark() {
 function closeSearch() {
   $("results").hidden = true;
   $("q").setAttribute("aria-expanded", "false");
+  document.body.classList.remove("search-open");
 }
 function choose(i) {
   const p = hits[i];
@@ -843,6 +848,8 @@ function keydown(e) {
   if (sv?.key(e)) return;
   if (e.key === "Escape" && (reportMode || pendingPin || !$("reportcard").hidden)) return exitReport();
   if (e.key === "Escape" && !$("roadcard").hidden) return showRoad(null);
+  if (e.key === "Escape" && $("view").classList.contains("open")) return ($("view").classList.remove("open"), document.querySelector(".view .more")?.setAttribute("aria-expanded", "false"));
+  if (e.key === "Escape" && !$("now").hidden) return openNow(false);
   if (e.key === "Escape" && mode !== "map") return void go("map");
   if (away() && mode === "walk" && walker) {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -919,6 +926,7 @@ const ACT = {
     if (airOn) airNow = await airQuality(region);
     drawHeat();
     paintLegend();
+    $("view").classList.remove("open");
   },
   people: async (b) => {
     peopleOn = toggle(b);
@@ -926,6 +934,7 @@ const ACT = {
     else await leaveApView();
     drawHeat();
     paintLegend();
+    $("view").classList.remove("open");
   },
   villages: async (b) => {
     villagesOn = toggle(b);
@@ -935,10 +944,12 @@ const ACT = {
       await leaveApView();
     }
     drawVillages();
+    $("view").classList.remove("open");
   },
   alerts: async (b) => {
     const on = b.getAttribute("aria-pressed") !== "true";
     await setAlerts(on);
+    $("view").classList.remove("open");
   },
   traffic: async (b) => {
     trafficOn = toggle(b);
