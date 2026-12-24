@@ -9,6 +9,8 @@ import { TIRUPATI, tirupatiMarks } from "./tirupati.js";
 import { airQuality, aqiBand, airBlobs, peopleBlobs, paintHeat, istHour, SITES } from "./heat.js";
 import { loadStreetView, createStreetView, streetViewPlaces } from "./streetview.js";
 import { liveDisasters, paintDisasters, bannerText, AP_VIEW, AP_BOUNDS, BASINS } from "./disasters.js";
+import { apSearchPlaces, formatPop } from "./ap-places.js";
+import { paintVillages, hitVillage } from "./villages.js";
 
 const $ = (id) => document.getElementById(id);
 const CAMPUS = [79.969, 15.5377];
@@ -34,8 +36,10 @@ let map, app, mover, town, landmarks = [], places = [], photos = [], mode = "map
 let tod = "noon", region = "ongole", outpost = null, walker = null, airOn = false, peopleOn = false, airNow = null, heatTimer = 0;
 let sv = null, svPlaces = [];
 let alertsOn = false, alertNow = null, alertDismissed = false, alertCard = false;
+let villagesOn = false, village = null, apAway = false;
 const campusPlaces = allCampusMarks();
 const tirupatiPlaces = tirupatiMarks();
+const villagePlaces = apSearchPlaces();
 const away = () => region !== "ongole";
 const destMeta = (id = region) => DESTINATIONS[id];
 
@@ -81,7 +85,7 @@ async function boot() {
   await land;
   performance.mark("ready:data");
   ({ map, app } = e);
-  if (location.hostname === "localhost" || location.hostname === "127.0.0.1") window.ongole3d = { map, world, get mover() { return mover; }, get town() { return town; }, get outpost() { return outpost; }, get region() { return region; }, get sv() { return sv; }, heat: () => ({ airOn, peopleOn, region }), alerts: () => ({ alertsOn, alertNow }) };
+  if (location.hostname === "localhost" || location.hostname === "127.0.0.1") window.ongole3d = { map, world, get mover() { return mover; }, get town() { return town; }, get outpost() { return outpost; }, get region() { return region; }, get sv() { return sv; }, heat: () => ({ airOn, peopleOn, region }), alerts: () => ({ alertsOn, alertNow }), villages: () => ({ villagesOn, village, apAway }) };
   landmarks = marks.features.map((f) => ({ ...f.properties, at: f.geometry.coordinates }));
   places = list;
   photos = shots;
@@ -114,7 +118,7 @@ async function boot() {
     sv?.showRoute(region === "ongole");
     const order = map.getLayersOrder(); // unlike getStyle(), this lists our own layer
     if (order.indexOf("area-name") < Math.max(order.indexOf(town.id), order.indexOf("layer-route-line"))) for (const id of LABELS) map.moveLayer(id);
-    if (alertsOn) map.setMinZoom(6);
+    if (needsApView()) map.setMinZoom(5);
     plain();
     ground();
   };
@@ -146,13 +150,19 @@ async function boot() {
   map.on("move", moved);
   map.on("move", drawHeat);
   map.on("move", drawAlerts);
+  map.on("move", drawVillages);
   measure();
   map.on("click", (ev) => {
     if (mode !== "map") return;
-    if (region === "ongole") {
+    if (villagesOn) {
+      const hit = hitVillage(map, ev.lngLat);
+      if (hit) return visitAp(hit);
+    }
+    if (region === "ongole" && !apAway) {
       const i = sv?.hit(ev);
       if (i != null) return sv.start(i);
     }
+    if (apAway) return;
     showCard({ name: streetAt(ev.lngLat.lng, ev.lngLat.lat) || "This spot", note: world.area(ev.lngLat.lng, ev.lngLat.lat), at: [ev.lngLat.lng, ev.lngLat.lat] });
   });
   addEventListener("wheel", zoomMap, { passive: false });
@@ -259,6 +269,7 @@ function placeSigns() {
   const near = signs.map((s) => ({ s, d: metres(eye, s.m.at) })).sort((a, b) => !!a.s.shot - !!b.s.shot || (b.s.m.id === "campus") - (a.s.m.id === "campus") || a.d - b.d);
   for (const { s, d } of near) {
     let ok = $("signs").hidden === false && !alertsOn;
+    if (ok && needsApView() && map.getZoom() < 11) ok = false;
     if (ok && (s.m.campus || s.m.region === "tirupati") && (s.m.region ?? "ongole") !== region) ok = false;
     if (ok && street) {
       const off = Math.abs((((heading(eye, s.m.at) - face) % 360) + 540) % 360 - 180);
@@ -588,6 +599,7 @@ function showCard(p) {
   card = p;
   $("card").hidden = !p;
   if (!p) return;
+  showVillage(null);
   openNow(false);
   const mine = p.shots ?? photos.filter((q) => p.id && q.lm === p.id);
   $("c-photo").hidden = !mine.length;
@@ -647,7 +659,7 @@ function liveSky() {
 function openNow(on) {
   $("now").hidden = !on;
   $("nowbar").setAttribute("aria-expanded", String(on));
-  if (on) $("card").hidden = true, (card = null), nearby();
+  if (on) $("card").hidden = true, (card = null), showVillage(null), nearby();
   if (map) placeSigns();
 }
 async function liveNow() {
@@ -743,7 +755,7 @@ function search(q) {
   const box = $("results");
   if (!q) return closeSearch();
   const words = q.split(/\s+/);
-    const all = [...svPlaces, ...campusPlaces.map((l) => ({ ...l, boost: 6, extra: `${l.te ?? ""} ${(l.aliases ?? []).join(" ")}` })), ...tirupatiPlaces.map((l) => ({ ...l, boost: 5, extra: `${l.te ?? ""} ${(l.aliases ?? []).join(" ")}` })), ...landmarks.map((l) => ({ ...l, boost: 3, extra: l.te })), ...places.map(([name, group, x, y]) => ({ name, group, at: [x, y], boost: group === "Area" ? 1 : 0 }))];
+    const all = [...svPlaces, ...campusPlaces.map((l) => ({ ...l, boost: 6, extra: `${l.te ?? ""} ${(l.aliases ?? []).join(" ")}` })), ...tirupatiPlaces.map((l) => ({ ...l, boost: 5, extra: `${l.te ?? ""} ${(l.aliases ?? []).join(" ")}` })), ...landmarks.map((l) => ({ ...l, boost: 3, extra: l.te })), ...villagePlaces, ...places.map(([name, group, x, y]) => ({ name, group, at: [x, y], boost: group === "Area" ? 1 : 0 }))];
   hits = all
     .map((p) => {
       const n = `${p.name} ${p.extra ?? ""} ${p.group ?? ""}`.toLowerCase();
@@ -752,7 +764,7 @@ function search(q) {
     })
     .filter(Boolean)
     .sort((a, b) => b.score - a.score || a.p.name.length - b.p.name.length)
-    .slice(0, 8)
+    .slice(0, 10)
     .map((h) => h.p);
   pick = hits.length ? 0 : -1;
   box.replaceChildren(
@@ -793,6 +805,7 @@ function choose(i) {
   $("q").blur();
   stopTour();
   if (p.sv != null) return openStreetView(p.sv);
+  if (p.village) return visitAp(p);
   visit({ ...p, note: p.note ?? [p.group === "Area" ? "" : p.group, world.area(...p.at)].filter(Boolean).join(", ") });
 }
 $("q").oninput = (e) => map && search(e.target.value);
@@ -889,10 +902,21 @@ const ACT = {
     drawHeat();
     paintLegend();
   },
-  people: (b) => {
+  people: async (b) => {
     peopleOn = toggle(b);
+    if (peopleOn) await enterApView(true);
+    else await leaveApView();
     drawHeat();
     paintLegend();
+  },
+  villages: async (b) => {
+    villagesOn = toggle(b);
+    if (villagesOn) await enterApView(true);
+    else {
+      showVillage(null);
+      await leaveApView();
+    }
+    drawVillages();
   },
   alerts: async (b) => {
     const on = b.getAttribute("aria-pressed") !== "true";
@@ -925,6 +949,8 @@ const ACT = {
   out: () => map.zoomOut(),
   north: () => map.easeTo({ bearing: 0 }),
   close: () => (stopTour(), showCard(null)),
+  "close-village": () => showVillage(null),
+  "back-ongole": () => backToOngole(),
   "walk-here": () => card && go("walk", { x: card.at[0], y: card.at[1], bearing: map.getBearing() }),
   "fly-here": () => card && (away() ? flyTo({ center: card.at, zoom: 16.8, pitch: 66, bearing: 0 }) : go("fly", { x: card.at[0], y: card.at[1] - 0.0016, bearing: 0, alt: 80, pitch: 66 })),
   pause: () => {
@@ -988,7 +1014,7 @@ addEventListener("pagehide", (e) => {
   world.walls.clear();
   $("map").remove();
 });
-addEventListener("resize", () => map && (measure(), rest(), moved(), drawHeat(), drawAlerts()));
+addEventListener("resize", () => map && (measure(), rest(), moved(), drawHeat(), drawAlerts(), drawVillages()));
 
 function heatCanvas(id = "heat") {
   const c = $(id);
@@ -1015,7 +1041,7 @@ function drawHeat() {
   const ctx = heatCanvas();
   ctx.clearRect(0, 0, innerWidth, innerHeight);
   if (airOn && airNow) paintHeat(ctx, airBlobs(region, airNow), projectOngole, "air", false);
-  if (peopleOn) paintHeat(ctx, peopleBlobs(region, istHour()), projectOngole, "people", false);
+  if (peopleOn) paintHeat(ctx, peopleBlobs(region, istHour(), map.getZoom()), projectOngole, "people", false);
 }
 function paintLegend() {
   if (!airOn && !peopleOn) return void ($("legend").hidden = true);
@@ -1030,9 +1056,14 @@ function paintLegend() {
     $("leg-note").textContent = `${src} · ${new Date(airNow.at).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata" })} IST${peopleOn ? ` · ${site.people}` : ""}`;
   } else {
     $("leg-title").style.color = "";
-    $("leg-title").textContent = `${site.name} population`;
-    $("leg-body").textContent = site.people;
-    $("leg-note").textContent = `Density follows IST ${String(istHour()).padStart(2, "0")}:00 — academic blocks by day, hostels at night, sports late afternoon.`;
+    const statewide = map.getZoom() < 12.35;
+    $("leg-title").textContent = statewide ? "Andhra Pradesh population" : `${site.name} population`;
+    $("leg-body").textContent = statewide
+      ? "Approximate density across all 26 districts: cities and corridors run hotter, tribal and forest villages stay sparse."
+      : site.people;
+    $("leg-note").textContent = statewide
+      ? `Reference overlay · IST ${String(istHour()).padStart(2, "0")}:00. Zoom in on Ongole or an RGUKT campus for local density.`
+      : `Density follows IST ${String(istHour()).padStart(2, "0")}:00 — academic blocks by day, hostels at night, sports late afternoon.`;
   }
   $("leg-scale")?.setAttribute("data-kind", airOn ? "air" : "people");
 }
@@ -1053,9 +1084,11 @@ function showOngole(on) {
   $("sv-entry").hidden = !on;
   sv?.showRoute(on);
   const tiruFly = new Set(["tirumala-temple", "alipiri", "ghat-road", "kapila", "govindaraja", "padmavathi", "tirupati-station", "walk-campus"]);
+  const ongoleFly = new Set(["campus", "walk-campus", "station", "church", "bus", "collector", "tank", "tirupati"]);
   for (const b of $("fly").querySelectorAll("button")) {
     if (region === "tirupati") b.hidden = !tiruFly.has(b.dataset.fly);
-    else b.hidden = !on && b.dataset.fly !== "walk-campus" && b.dataset.fly !== "campus";
+    else if (on) b.hidden = !ongoleFly.has(b.dataset.fly);
+    else b.hidden = b.dataset.fly !== "walk-campus" && b.dataset.fly !== "campus";
   }
   $("fly").querySelector('[data-fly="campus"]').textContent = on ? "RGUKT Ongole" : destMeta()?.name ?? "Campus";
   $("fly").querySelector('[data-fly="walk-campus"]').hidden = false;
@@ -1083,6 +1116,12 @@ async function setRegion(id, fly = true) {
   for (const b of $("switch").children) b.setAttribute("aria-pressed", String(b.dataset.region === id));
   $("dest").querySelector("[data-region]")?.setAttribute("aria-pressed", String(id === "tirupati"));
   clearHeat();
+  villagesOn = false;
+  apAway = false;
+  showVillage(null);
+  document.querySelector('[data-act="villages"]')?.setAttribute("aria-pressed", "false");
+  $("villages").hidden = true;
+  $("village-legend").hidden = true;
   walker?.stop();
   sv?.close();
   if (mode !== "map") {
@@ -1091,10 +1130,7 @@ async function setRegion(id, fly = true) {
   }
   outpost?.show(id);
   map.setCenterClampedToGround(true);
-  if (alertsOn) map.setMaxBounds(null);
-  else if (id === "ongole") map.setMaxBounds([BOUNDS[0] - 0.05, BOUNDS[1] - 0.05, BOUNDS[2] + 0.05, BOUNDS[3] + 0.05]);
-  else if (id === "tirupati") map.setMaxBounds([79.30, 13.58, 79.48, 13.72]);
-  else map.setMaxBounds(null);
+  syncBounds();
   showOngole(id === "ongole");
   photo = true;
   ground();
@@ -1202,31 +1238,124 @@ async function setAlerts(on) {
   for (const b of document.querySelectorAll('[data-act="alerts"]')) b.setAttribute("aria-pressed", String(on));
   if (on) {
     alertCard = true;
-    map.setMaxBounds(null);
-    map.setMinZoom(5);
-    map.setCenterClampedToGround(true);
-    outpost?.show(null);
+    await enterApView(true);
     if (!alertNow) await refreshAlerts();
-    map.jumpTo(AP_VIEW);
-    map.setZoom(AP_VIEW.zoom);
-    flyTo(AP_VIEW);
     drawAlerts();
     paintAlertCard();
   } else {
     alertCard = false;
     $("alertcard").hidden = true;
     $("alerts").hidden = true;
+    await leaveApView();
+  }
+}
+
+function needsApView() {
+  return alertsOn || villagesOn || peopleOn || apAway;
+}
+function syncBounds() {
+  if (!map) return;
+  if (needsApView()) {
+    map.setMaxBounds(null);
+    map.setMinZoom(5);
+  } else {
     map.setMinZoom(0);
-    outpost?.show(region);
     if (region === "ongole") map.setMaxBounds([BOUNDS[0] - 0.05, BOUNDS[1] - 0.05, BOUNDS[2] + 0.05, BOUNDS[3] + 0.05]);
     else if (region === "tirupati") map.setMaxBounds([79.30, 13.58, 79.48, 13.72]);
-    flyTo(region === "ongole" ? { center: [80.045, 15.505], zoom: 14.6, pitch: 50, bearing: -20 } : destView());
+    else map.setMaxBounds(null);
   }
+}
+async function enterApView(fly) {
+  if (mode !== "map") await go("map");
+  walker?.stop();
+  sv?.close();
+  map.setCenterClampedToGround(true);
+  syncBounds();
+  outpost?.show(null);
+  if (fly) {
+    map.jumpTo(AP_VIEW);
+    map.setZoom(AP_VIEW.zoom);
+    flyTo(AP_VIEW);
+  }
+}
+async function leaveApView() {
+  if (needsApView()) {
+    syncBounds();
+    return;
+  }
+  map.setMinZoom(0);
+  outpost?.show(region);
+  syncBounds();
+  flyTo(region === "ongole" ? { center: [80.045, 15.505], zoom: 14.6, pitch: 50, bearing: -20 } : destView());
+}
+function drawVillages() {
+  $("villages").hidden = !villagesOn;
+  $("village-legend").hidden = !villagesOn;
+  if (!villagesOn || !map) return;
+  paintVillages(heatCanvas("villages"), map, village?.id);
+}
+function paintBack() {
+  $("back-ongole").hidden = !(apAway && $("village").hidden);
+}
+function showVillage(p) {
+  village = p;
+  $("village").hidden = !p;
+  paintBack();
+  if (!p) {
+    drawVillages();
+    return;
+  }
+  showCard(null);
+  openNow(false);
+  $("v-kicker").textContent = p.district;
+  $("v-name").textContent = p.name;
+  $("v-cat").textContent = p.category;
+  $("v-where").textContent = `${p.mandal} mandal · ${p.district} district`;
+  $("v-stats").textContent = `${formatPop(p.pop)} people · about ${p.elev} m elevation`;
+  $("v-note").textContent = p.note;
+  drawVillages();
+}
+async function visitAp(p) {
+  stopTour();
+  const keepVillages = villagesOn, keepPeople = peopleOn, keepAlerts = alertsOn;
+  if (region !== "ongole") await setRegion("ongole", false);
+  villagesOn = keepVillages;
+  peopleOn = keepPeople;
+  alertsOn = keepAlerts;
+  document.querySelector('[data-act="villages"]')?.setAttribute("aria-pressed", String(villagesOn));
+  document.querySelector('[data-act="people"]')?.setAttribute("aria-pressed", String(peopleOn));
+  for (const b of document.querySelectorAll('[data-act="alerts"]')) b.setAttribute("aria-pressed", String(alertsOn));
+  apAway = true;
+  await enterApView(false);
+  flyTo({ center: p.at, zoom: p.category === "District HQ" ? 12.2 : 13.15, pitch: 46, bearing: -10 });
+  showVillage(p);
+  paintBack();
+  drawHeat();
+  paintLegend();
+  drawAlerts();
+}
+async function backToOngole() {
+  apAway = false;
+  paintBack();
+  showVillage(null);
+  villagesOn = false;
+  document.querySelector('[data-act="villages"]')?.setAttribute("aria-pressed", "false");
+  $("villages").hidden = true;
+  $("village-legend").hidden = true;
+  if (peopleOn) {
+    peopleOn = false;
+    document.querySelector('[data-act="people"]')?.setAttribute("aria-pressed", "false");
+    $("heat").hidden = true;
+    $("legend").hidden = true;
+  }
+  if (alertsOn) await setAlerts(false);
+  await setRegion("ongole");
 }
 
 setInterval(() => {
   if (peopleOn) drawHeat(), paintLegend();
   else if (airOn) drawHeat();
   if (alertsOn) drawAlerts();
+  if (villagesOn) drawVillages();
 }, 1000);
 setInterval(() => refreshAir(), 12 * 60e3);

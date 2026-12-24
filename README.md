@@ -5,7 +5,7 @@ or ride 11 km from the railway station to the SSN / RGUKT campus.
 
 **Open the map: https://chan424.github.io/ongole-3d/**
 
-The same page also opens the other three RGUKT campuses — RK Valley, Nuzvid and Srikakulam — from the campus switcher or the search box. Search finds each campus, its aliases such as IIIT Nuzvid or SSN, and landmarks such as the Main Gate, Academic Blocks, Central Library, Auditorium, hostels and Sports Ground. Each campus can be orbited from the air or walked at street level. Tirupati and Tirumala are a featured destination from search or the Tirupati fly option; the page still opens in Ongole, and the four RGUKT campuses stay the main switcher.
+The same page also opens the other three RGUKT campuses — RK Valley, Nuzvid and Srikakulam — from the campus switcher or the search box. Search finds each campus, its aliases such as IIIT Nuzvid or SSN, and landmarks such as the Main Gate, Academic Blocks, Central Library, Auditorium, hostels and Sports Ground. Each campus can be orbited from the air or walked at street level. Tirupati and Tirumala are a featured destination from search or the Tirupati fly option; the page still opens in Ongole, and the four RGUKT campuses stay the main switcher. Search also finds villages, mandals and all 26 Andhra Pradesh districts. *AP Villages* stays off until you turn it on.
 
 ![Ongole from above, with buildings in 3D and bilingual road signs](docs/map.jpg)
 
@@ -22,8 +22,8 @@ The map engine is [GeoLibre](https://github.com/opengeos/GeoLibre) 3.15.0.
 | **Ride to RGUKT** | Pause, change speed or slide along the route | Same |
 | **Tour** | Visits nine landmarks, ending at the campus | Same |
 
-Search finds about 1,200 places, plus all four RGUKT campuses and their main buildings, Tirupati and Tirumala landmarks, and Street View stops such as Revat Laboratories, Pernamitta Hill, Andhra Kesari University – Pernamitta Campus and the IndianOil station. *Morning*, *Noon*, *Golden hour*, *Night*, *Satellite* and *Signs* change the view.
-*Pollution heatmap*, *Population heatmap* and *Live Disasters & Alerts* stay off until you turn them on. Pollution uses live Open-Meteo air quality; population follows the IST clock. Disaster alerts use live Open-Meteo weather and the USGS earthquake feed, and never invent an emergency.
+Search finds about 1,200 places, plus all four RGUKT campuses and their main buildings, Tirupati and Tirumala landmarks, villages and district headquarters across Andhra Pradesh, and Street View stops such as Revat Laboratories, Pernamitta Hill, Andhra Kesari University – Pernamitta Campus and the IndianOil station. *Morning*, *Noon*, *Golden hour*, *Night*, *Satellite* and *Signs* change the view.
+*Pollution heatmap*, *Population heatmap*, *AP Villages* and *Live Disasters & Alerts* stay off until you turn them on. Pollution uses live Open-Meteo air quality; population follows the IST clock and, when zoomed out, covers all 26 districts. Disaster alerts use live Open-Meteo weather and the USGS earthquake feed, and never invent an emergency.
 *Live sky* matches the light and clouds to Ongole right now. *Street View* opens 56 drive photographs along Kurnool Road (SH-39) through Pernamitta, with a synced map. *Google Street View* opens Google’s pictures at your spot in a new tab, where Google has them.
 **Now in Ongole** shows the current weather and air quality, recent local headlines, and food, shops, temples, hospitals and hotels near you.
 Camera markers and some place cards show real photographs.
@@ -53,6 +53,7 @@ Camera markers and some place cards show real photographs.
 - Compound walls, sheet and tile roofs and grass are generated: walls where there is room, grass where the photo is green.
 - The ride follows OpenStreetMap roads. Do not use it for navigation.
 - Street View photographs were taken on 24 December 2026, 10:10–10:13 IST, west along Kurnool Road. The original photos had no GPS, so each frame is placed on SH-39 by capture time and known landmarks. Positions are approximate.
+- Village, mandal and district markers use approximate reference coordinates, population and elevation. They are not a survey.
 
 ## How it is put together
 

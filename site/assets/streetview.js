@@ -147,7 +147,7 @@ export function createStreetView({ map, url, route, onOpen, onClose, flyTo }) {
       if (p.b.hidden) continue;
       const pt = map.project(p.at);
       const w = p.b.offsetWidth, h = p.b.offsetHeight;
-      const ok = pt.x > -40 && pt.x < W + 40 && pt.y > 20 && pt.y < H + 20 && document.body.dataset.region === "ongole" && document.body.dataset.sv !== "full";
+      const ok = pt.x > -40 && pt.x < W + 40 && pt.y > 20 && pt.y < H + 20 && document.body.dataset.region === "ongole" && document.body.dataset.sv !== "full" && map.getZoom() >= 11;
       p.b.style.visibility = ok ? "visible" : "hidden";
       if (ok) p.b.style.transform = `translate(${(pt.x - w / 2).toFixed(1)}px,${(pt.y - h - 8).toFixed(1)}px)`;
     }

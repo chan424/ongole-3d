@@ -17,6 +17,7 @@
 <canvas id="campus" hidden></canvas>
 <canvas id="heat" hidden></canvas>
 <canvas id="alerts" hidden></canvas>
+<canvas id="villages" hidden></canvas>
 <div id="look" aria-hidden="true"></div>
 <div id="signs"></div>
 <div id="fade"></div>
@@ -30,8 +31,8 @@
 <header class="board" id="board">
   <h1><span lang="te" id="place-te">ఒంగోలు</span> <span id="place-en">Ongole</span></h1>
   <div class="search">
-    <label class="sr" for="q">Search campuses, buildings and places</label>
-    <input id="q" type="search" placeholder="Search campuses, Tirupati, buildings, places" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="results" aria-autocomplete="list">
+    <label class="sr" for="q">Search campuses, villages, districts, buildings and places</label>
+    <input id="q" type="search" placeholder="Search campuses, villages, districts, places" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="results" aria-autocomplete="list">
     <ul id="results" role="listbox" aria-label="Search results" hidden></ul>
   </div>
   <button class="now" data-act="now" id="nowbar" aria-expanded="false" aria-controls="now"><b id="nowtext">Now in Ongole</b><span id="nowmore">Weather, news and places</span></button>
@@ -51,6 +52,7 @@
   <button data-act="live" aria-pressed="false" title="Match the light and clouds to Ongole right now">Live sky</button>
   <button data-act="air" aria-pressed="false">Pollution heatmap</button>
   <button data-act="people" aria-pressed="false">Population heatmap</button>
+  <button data-act="villages" aria-pressed="false">AP Villages</button>
   <button data-act="alerts" aria-pressed="false">Live Disasters &amp; Alerts</button>
   <button data-act="sv">Street View</button>
   <button data-act="streetview" title="Opens Google Street View at this spot in a new tab">Google Street View ↗</button>
@@ -92,6 +94,27 @@
   <p id="a-note"></p>
   <ul id="a-list"></ul>
   <p class="fine" id="a-fine"></p>
+</aside>
+
+<aside class="card village-card" id="village" hidden aria-live="polite">
+  <button class="x" data-act="close-village" aria-label="Close">×</button>
+  <p class="te" id="v-kicker">Andhra Pradesh</p>
+  <h2 id="v-name"></h2>
+  <p class="badge" id="v-cat"></p>
+  <p id="v-where"></p>
+  <p id="v-stats"></p>
+  <p id="v-note"></p>
+  <div class="row"><button data-act="close-village">Close</button><button class="go" data-act="back-ongole">Back to Ongole</button></div>
+  <p class="fine">Approximate reference data: coordinates, population and elevation are rounded public figures, not a survey.</p>
+</aside>
+<button type="button" class="back-ongole" id="back-ongole" data-act="back-ongole" hidden>Back to Ongole</button>
+
+<aside class="legend village-legend" id="village-legend" hidden>
+  <strong>AP Villages &amp; Districts</strong>
+  <p><i data-cat="hq"></i> District HQ</p>
+  <p><i data-cat="tribal"></i> Tribal / Agency</p>
+  <p><i data-cat="forest"></i> Forest / Remote</p>
+  <p class="fine">Approximate reference markers. Click a marker to fly there.</p>
 </aside>
 
 <aside class="legend" id="legend" hidden>

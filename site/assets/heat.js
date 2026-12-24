@@ -1,5 +1,6 @@
 // Live air-quality and time-of-day population overlays.
 // Both stay off until the visitor turns them on.
+import { AP_PLACES } from "./ap-places.js";
 
 const AQ = "https://air-quality-api.open-meteo.com/v1/air-quality";
 const FIELDS = "pm2_5,pm10,us_aqi,nitrogen_dioxide,ozone,european_aqi";
@@ -365,6 +366,22 @@ export function airBlobs(id, aq) {
   });
 }
 
-export function peopleBlobs(id, hour = istHour()) {
-  return populationField(id, hour).map((h) => ({ ...h, t: h.w }));
+export function apPeopleBlobs(hour = istHour()) {
+  const day = hour >= 8 && hour <= 20 ? 1 : 0.74;
+  return AP_PLACES.map((p) => {
+    const urban = p.category === "District HQ" || p.pop >= 80000;
+    const sparse = p.category === "Tribal / Agency" || p.category === "Nallamala Forest";
+    const t = (urban ? 0.62 + Math.min(0.36, p.pop / 2.4e6) : sparse ? 0.16 : 0.3) * day;
+    const r = urban ? 0.14 + Math.min(0.2, p.pop / 5e6) : sparse ? 0.065 : 0.085;
+    return { at: p.at, r, t, label: p.name, kind: urban ? "core" : "civic" };
+  });
+}
+
+/** Local Ongole / campus density when zoomed in; AP-wide field when zoomed out. */
+export function peopleBlobs(id, hour = istHour(), zoom = 14) {
+  const local = populationField(id, hour).map((h) => ({ ...h, t: h.w }));
+  if (zoom >= 12.35) return local;
+  const state = apPeopleBlobs(hour);
+  if (zoom >= 10.1) return [...state, ...local];
+  return state;
 }
