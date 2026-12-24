@@ -5,7 +5,7 @@ import { theme } from "./theme.js";
 import { sun, weather, news, ago } from "./live.js";
 import { outpostLayer, CampusWalk, DESTINATIONS } from "./outpost.js";
 import { CAMPUSES, allCampusMarks, campusMarks } from "./campuses.js";
-import { TIRUPATI, tirupatiMarks, tirupatiGround } from "./tirupati.js";
+import { TIRUPATI, tirupatiMarks } from "./tirupati.js";
 import { airQuality, aqiBand, airBlobs, peopleBlobs, paintHeat, istHour, SITES } from "./heat.js";
 import { loadStreetView, createStreetView, streetViewPlaces } from "./streetview.js";
 import { liveDisasters, paintDisasters, bannerText, AP_VIEW, AP_BOUNDS, BASINS } from "./disasters.js";
@@ -538,8 +538,7 @@ async function leaveStreet(from, view) {
 const flyTo = (o) => (calm ? map.jumpTo(o) : map.flyTo({ duration: 3200, essential: true, ...o }));
 function destView(id = region) {
   const view = destMeta(id).view;
-  if (id !== "tirupati") return view;
-  return { ...view, zoom: 15.85, pitch: 54, elevation: tirupatiGround(view.center[0], view.center[1]) + 18 };
+  return view;
 }
 async function openStreetView(at) {
   if (!sv) return;
@@ -559,7 +558,7 @@ async function visit(p, view = {}) {
     if (mode === "walk") {
       walker.start(region, p.at);
       ui("walk");
-    } else flyTo({ center: p.at, zoom: p.campus && String(p.id).endsWith("campus") ? 16.4 : region === "tirupati" ? 17.15 : 17.2, pitch: 62, bearing: map.getBearing() + 24, elevation: region === "tirupati" ? tirupatiGround(...p.at) : undefined, ...view });
+    } else flyTo({ center: p.at, zoom: p.campus && String(p.id).endsWith("campus") ? 16.4 : region === "tirupati" ? 17.55 : 17.2, pitch: 58, bearing: map.getBearing() + 18, ...(p.id === "tirumala-temple" || p.id === "ananda-nilayam" || p.id === "pushkarini" || p.id === "tirupati" ? TIRUPATI.temple : {}), ...view });
     showCard(p);
     return;
   }
@@ -1091,7 +1090,7 @@ async function setRegion(id, fly = true) {
     ui("map");
   }
   outpost?.show(id);
-  map.setCenterClampedToGround(id !== "tirupati");
+  map.setCenterClampedToGround(true);
   if (alertsOn) map.setMaxBounds(null);
   else if (id === "ongole") map.setMaxBounds([BOUNDS[0] - 0.05, BOUNDS[1] - 0.05, BOUNDS[2] + 0.05, BOUNDS[3] + 0.05]);
   else if (id === "tirupati") map.setMaxBounds([79.30, 13.58, 79.48, 13.72]);
@@ -1102,7 +1101,7 @@ async function setRegion(id, fly = true) {
   if (fly) {
     if (id === "ongole") flyTo({ center: [80.045, 15.505], zoom: 14.6, pitch: 50, bearing: -20 });
     else flyTo(destView(id));
-    if (id === "tirupati") map.setCenterClampedToGround(false);
+    map.setCenterClampedToGround(true);
   }
   $("help").hidden = false;
   $("help").textContent = id === "ongole" ? "" : "Drag to orbit. Scroll to zoom. Walk uses W A S D.";
@@ -1121,7 +1120,7 @@ async function flyPlace(id) {
   if (id === "campus" && away()) return visit(region === "tirupati" ? tirupatiPlaces[1] : campusMarks(region)[0]);
   if (id === "ghat-road" || id === "seven-hills") {
     if (region !== "tirupati") await setRegion("tirupati", false);
-    flyTo({ ...TIRUPATI.aerial, elevation: tirupatiGround(...TIRUPATI.aerial.center) });
+    flyTo(TIRUPATI.aerial);
     showCard(tirupatiPlaces.find((p) => p.id === "ghat-road"));
     return;
   }

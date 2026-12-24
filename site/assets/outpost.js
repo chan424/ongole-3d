@@ -1,7 +1,7 @@
 // Draws the RK Valley, Nuzvid and Srikakulam campuses and the Tirupati /
 // Tirumala showcase on the satellite map, and walks those grounds.
 import { buildCampus, CAMPUSES, toLngLat, toLocal } from "./campuses.js";
-import { buildTirupati, TIRUPATI, tirupatiGround, toLocal as tirupatiLocal, toLngLat as tirupatiLngLat } from "./tirupati.js";
+import { buildTirupati, TIRUPATI, toLocal as tirupatiLocal, toLngLat as tirupatiLngLat } from "./tirupati.js";
 
 export const DESTINATIONS = { ...CAMPUSES, tirupati: TIRUPATI };
 
@@ -15,13 +15,15 @@ uniform vec3 u_sun; uniform float u_night; uniform vec3 u_fog; uniform float u_m
 void main(){
   vec3 n=normalize(v_n); if(!gl_FrontFacing) n=-n;
   float d=max(dot(n, normalize(u_sun)),0.);
-  vec3 day=v_c.rgb*(0.42+0.62*d);
-  vec3 eve=v_c.rgb*(0.2+0.38*d)*vec3(1.05,.74,.5);
+  vec3 day=v_c.rgb*(0.78+0.34*d);
+  vec3 eve=v_c.rgb*(0.62+0.34*d)*vec3(1.08,.88,.64);
   vec3 c=mix(day,eve,u_night);
-  if(v_m>2.5 && v_m<3.5) c=mix(c, v_c.rgb*1.35+vec3(.25,.16,.04), max(u_night,0.35));
+  if(v_m>2.5 && v_m<3.5) c=mix(c, v_c.rgb*1.35+vec3(.28,.18,.05), max(u_night,0.55));
+  if(v_m>4.5 && v_m<5.5) c+=v_c.rgb*(0.22+0.38*u_night)+vec3(.1,.06,.01)*(0.3+u_night);
+  if(v_m>0.5 && v_m<1.5) c=mix(c, vec3(.08,.52,.82)+v_c.rgb*.25, 0.55);
   float shade=v_c.a>0.9?1.:0.72;
-  float fog=u_mist*(0.08+0.18*clamp(v_p.z*18000.,0.,1.));
-  o=vec4(mix(c,u_fog,0.04+fog)*shade,1.);
+  float fog=u_mist*(0.04+0.08*clamp(v_p.z*18000.,0.,1.));
+  o=vec4(mix(c,u_fog,0.03+fog)*shade,1.);
 }`;
 
 function compile(gl, type, src) {
@@ -77,7 +79,7 @@ export function outpostLayer() {
     on: true,
     show(id) {
       active = id && id !== "ongole" && DESTINATIONS[id] ? id : null;
-      this.mist = active === "tirupati" ? 0.35 : 0;
+      this.mist = active === "tirupati" ? 0.12 : 0;
       map?.triggerRepaint();
     },
     onAdd(m, g) {
@@ -215,7 +217,7 @@ export class CampusWalk {
     }
   }
   place() {
-    const up = this.id === "tirupati" ? tirupatiGround(this.lng, this.lat) + 1.7 : 1.7;
+    const up = 1.7;
     this.map.jumpTo({
       center: [this.lng, this.lat],
       zoom: this.id === "tirupati" ? 17.55 : 18.15,
