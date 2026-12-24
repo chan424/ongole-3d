@@ -28,6 +28,7 @@
     <ul id="results" role="listbox" aria-label="Search results" hidden></ul>
   </div>
   <button class="now" data-act="now" id="nowbar" aria-expanded="false" aria-controls="now"><b id="nowtext">Now in Ongole</b><span id="nowmore">Weather, news and places</span></button>
+  <button class="sv-entry" data-act="sv" id="sv-entry" type="button">Street View · Kurnool Road</button>
 </header>
 
 <div class="nameplate" id="nameplate" hidden><strong id="street"></strong><span id="area"></span></div>
@@ -43,7 +44,8 @@
   <button data-act="live" aria-pressed="false" title="Match the light and clouds to Ongole right now">Live sky</button>
   <button data-act="air" aria-pressed="false">Pollution heatmap</button>
   <button data-act="people" aria-pressed="false">Population heatmap</button>
-  <button data-act="streetview" title="Opens Google Street View at this spot in a new tab">Street View ↗</button>
+  <button data-act="sv">Street View</button>
+  <button data-act="streetview" title="Opens Google Street View at this spot in a new tab">Google Street View ↗</button>
   <button data-act="share">Copy link</button>
 </div>
 
@@ -124,6 +126,33 @@
   <button data-mode="tour" aria-pressed="false">Tour</button>
 </nav>
 <footer class="credit"><span>© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>, Overture, Google, Esri</span><span><a href="about.html">Data and credits</a> · <a id="open" target="_blank" rel="noopener">Open in GeoLibre</a></span></footer>
+
+<section class="sv" id="sv" hidden aria-label="Ongole Street View on Kurnool Road">
+  <div class="sv-stage" id="sv-stage">
+    <img id="sv-photo" alt="" decoding="async">
+    <img id="sv-photo-b" alt="" decoding="async">
+    <p class="sv-note" title="The original photos had no GPS. Each frame is placed along SH-39 by capture time and known landmarks.">Coordinates are timestamp-aligned along Kurnool Road (SH-39).</p>
+    <canvas id="sv-mini" width="280" height="180" aria-label="Street View route map. Click to jump to a frame."></canvas>
+  </div>
+  <div class="sv-hud">
+    <div class="sv-top">
+      <strong>Ongole Street View</strong>
+      <span id="sv-land">Kurnool Road (SH-39)</span>
+      <button type="button" id="sv-split" aria-pressed="false">Split map</button>
+      <button type="button" id="sv-close" aria-label="Close Street View">×</button>
+    </div>
+    <div class="sv-chips" id="sv-chips"></div>
+    <div class="sv-bar">
+      <button type="button" id="sv-prev" aria-label="Previous frame">‹</button>
+      <button type="button" id="sv-play" aria-pressed="false">Play</button>
+      <button type="button" id="sv-speed">1×</button>
+      <label class="sv-seek"><span class="sr">Frame along the drive</span><input id="sv-seek" type="range" min="0" max="55" value="0"></label>
+      <b id="sv-count">1 / 56</b>
+      <span id="sv-time">10:10:23 IST</span>
+      <button type="button" id="sv-next" aria-label="Next frame">›</button>
+    </div>
+  </div>
+</section>
 
 <div class="load" id="load" role="status"><div><p lang="te">ఒంగోలు</p><strong id="loadmsg">Building the town: 87,000 buildings</strong><i></i><button id="retry" hidden>Try again</button></div></div>
 <noscript><p class="nojs">This map needs JavaScript.</p></noscript>

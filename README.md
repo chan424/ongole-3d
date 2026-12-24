@@ -22,9 +22,9 @@ The map engine is [GeoLibre](https://github.com/opengeos/GeoLibre) 3.15.0.
 | **Ride to RGUKT** | Pause, change speed or slide along the route | Same |
 | **Tour** | Visits nine landmarks, ending at the campus | Same |
 
-Search finds about 1,200 places, plus all four RGUKT campuses and their main buildings. *Morning*, *Noon*, *Golden hour*, *Night*, *Satellite* and *Signs* change the view.
+Search finds about 1,200 places, plus all four RGUKT campuses and their main buildings, and Street View stops such as Revat Laboratories, Pernamitta Hill, Andhra Kesari University – Pernamitta Campus and the IndianOil station. *Morning*, *Noon*, *Golden hour*, *Night*, *Satellite* and *Signs* change the view.
 *Pollution heatmap* and *Population heatmap* stay off until you turn them on. Pollution uses live Open-Meteo air quality; population follows the IST clock.
-*Live sky* matches the light and clouds to Ongole right now. *Street View* opens Google Street View at your spot in a new tab, where Google has pictures.
+*Live sky* matches the light and clouds to Ongole right now. *Street View* opens 56 drive photographs along Kurnool Road (SH-39) through Pernamitta, with a synced map. *Google Street View* opens Google’s pictures at your spot in a new tab, where Google has them.
 **Now in Ongole** shows the current weather and air quality, recent local headlines, and food, shops, temples, hospitals and hotels near you.
 Camera markers and some place cards show real photographs.
 *Copy link* gives you a link to exactly what you are looking at. Esc returns to the map.
@@ -50,6 +50,7 @@ Camera markers and some place cards show real photographs.
 - Flyovers and bridges stand where OpenStreetMap maps them. Their heights are not surveyed: each gets the usual clearance for what it crosses, 6 to 8 m, with ramps at a normal slope. Piers and parapets are generated.
 - Compound walls, sheet and tile roofs and grass are generated: walls where there is room, grass where the photo is green.
 - The ride follows OpenStreetMap roads. Do not use it for navigation.
+- Street View photographs were taken on 24 December 2026, 10:10–10:13 IST, west along Kurnool Road. The original photos had no GPS, so each frame is placed on SH-39 by capture time and known landmarks. Positions are approximate.
 
 ## How it is put together
 
@@ -60,6 +61,7 @@ Camera markers and some place cards show real photographs.
 | `site/assets/town.js`, `shaders.js` | Draw the buildings, shadows, trees and roads over the GeoLibre map |
 | `site/assets/campus.js`, `props.js`, `geo.js` | Models of the campus, poles and temple, mosque and church roofs, built in code |
 | `site/assets/live.js` | Weather, air and headlines |
+| `site/assets/streetview.js`, `site/streetview/` | Kurnool Road Street View photographs and viewer |
 | `config/` | The GeoLibre project, map style and lock-down policy |
 | `scripts/` | `build_site.py` makes the site; `build_news.py` gathers headlines; `fetch_sources.py`, `build_data.py`, `build_trees.py`, `build_relief.py` and `build_shift.py` remake the data |
 

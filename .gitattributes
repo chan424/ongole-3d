@@ -1,4 +1,6 @@
 * text=auto eol=lf
 *.woff2 binary
 *.jpg binary
+*.webp binary
 site/data/*.json -diff linguist-generated
+site/streetview/*.geojson -diff linguist-generated

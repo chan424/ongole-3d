@@ -1,0 +1,628 @@
+{
+ "routeId": "ongole-pernamitta-drive",
+ "routeName": "Ongole - Kurnool Road (SH-39 Ongole-Nandyal Road) via Pernamitta toward SSN / RGUKT Ongole",
+ "direction": "Westbound / west-northwest (bearing ~285-305 deg): from the Rajeevnagar-Revat Labs stretch east of Pernamitta, past Pernamitta village and Andhra Kesari University Pernamitta Campus, toward SSN / RGUKT Ongole. Revat Labs, the Pernamitta hill, the AKU Pernamitta Campus sign and the IndianOil CNG station all appear on the LEFT, which on this road is the south side, so the vehicle is heading west.",
+ "capturedDate": "2026-12-24",
+ "startTimeIst": "10:10:23",
+ "endTimeIst": "10:13:36",
+ "durationSec": 193,
+ "totalFrames": 56,
+ "georeferencing": {
+  "method": "Photos carry no GPS. Frames placed along the OSM westbound carriageway of SH-39 (Ongole - Nandyal Road), interpolated by elapsed time between two anchors and extrapolated at the same speed.",
+  "anchors": [
+   {
+    "frameNumber": 15,
+    "name": "Revat Laboratories",
+    "lat": 15.528027,
+    "lng": 80.013487
+   },
+   {
+    "frameNumber": 47,
+    "name": "IndianOil Pernamitta",
+    "lat": 15.536427,
+    "lng": 79.988492
+   }
+  ],
+  "assumedSpeedKmh": 62.8,
+  "accuracyNote": "Approximate: landmark positions are accurate to roughly 50-150 m; positions far from anchors (start, end) may be off by a few hundred metres."
+ },
+ "landmarks": [
+  {
+   "frameIndex": 14,
+   "frameNumber": 15,
+   "name": "Revat Laboratories (Kurnool Rd, opp. Tobacco Board), left side",
+   "lat": 15.528027,
+   "lng": 80.013487
+  },
+  {
+   "frameIndex": 19,
+   "frameNumber": 20,
+   "name": "Pernamitta hill (rocky hill) visible ahead on the left; APSRTC bus ahead",
+   "lat": 15.530473,
+   "lng": 80.009365
+  },
+  {
+   "frameIndex": 28,
+   "frameNumber": 29,
+   "name": "Andhra Kesari University - Pernamitta Campus signboard, left side (first visible)",
+   "lat": 15.533973,
+   "lng": 80.001835
+  },
+  {
+   "frameIndex": 29,
+   "frameNumber": 30,
+   "name": "Andhra Kesari University - Pernamitta Campus entrance, left side",
+   "lat": 15.53398,
+   "lng": 80.001661
+  },
+  {
+   "frameIndex": 46,
+   "frameNumber": 47,
+   "name": "IndianOil (Sree Lakshmi Narayana Filling Station, CNG), left side",
+   "lat": 15.536427,
+   "lng": 79.988492
+  }
+ ],
+ "frames": [
+  {
+   "index": 0,
+   "filename": "frame_001.webp",
+   "timestampIst": "10:10:23",
+   "elapsedSec": 0.0,
+   "lat": 15.526724,
+   "lng": 80.015848,
+   "heading": 298.6,
+   "landmark": null
+  },
+  {
+   "index": 1,
+   "filename": "frame_002.webp",
+   "timestampIst": "10:10:24",
+   "elapsedSec": 0.895,
+   "lat": 15.526792,
+   "lng": 80.01572,
+   "heading": 299.9,
+   "landmark": null
+  },
+  {
+   "index": 2,
+   "filename": "frame_003.webp",
+   "timestampIst": "10:10:24",
+   "elapsedSec": 1.818,
+   "lat": 15.526865,
+   "lng": 80.01559,
+   "heading": 299.9,
+   "landmark": null
+  },
+  {
+   "index": 3,
+   "filename": "frame_004.webp",
+   "timestampIst": "10:10:26",
+   "elapsedSec": 2.891,
+   "lat": 15.526949,
+   "lng": 80.015439,
+   "heading": 299.9,
+   "landmark": null
+  },
+  {
+   "index": 4,
+   "filename": "frame_005.webp",
+   "timestampIst": "10:10:26",
+   "elapsedSec": 3.67,
+   "lat": 15.52701,
+   "lng": 80.015329,
+   "heading": 299.9,
+   "landmark": null
+  },
+  {
+   "index": 5,
+   "filename": "frame_006.webp",
+   "timestampIst": "10:10:27",
+   "elapsedSec": 4.342,
+   "lat": 15.527063,
+   "lng": 80.015235,
+   "heading": 299.9,
+   "landmark": null
+  },
+  {
+   "index": 6,
+   "filename": "frame_007.webp",
+   "timestampIst": "10:10:28",
+   "elapsedSec": 5.304,
+   "lat": 15.527138,
+   "lng": 80.015099,
+   "heading": 299.9,
+   "landmark": null
+  },
+  {
+   "index": 7,
+   "filename": "frame_008.webp",
+   "timestampIst": "10:10:34",
+   "elapsedSec": 11.225,
+   "lat": 15.527603,
+   "lng": 80.014264,
+   "heading": 299.2,
+   "landmark": null
+  },
+  {
+   "index": 8,
+   "filename": "frame_009.webp",
+   "timestampIst": "10:10:35",
+   "elapsedSec": 11.994,
+   "lat": 15.527662,
+   "lng": 80.014155,
+   "heading": 299.2,
+   "landmark": null
+  },
+  {
+   "index": 9,
+   "filename": "frame_010.webp",
+   "timestampIst": "10:10:35",
+   "elapsedSec": 12.802,
+   "lat": 15.527724,
+   "lng": 80.01404,
+   "heading": 299.2,
+   "landmark": null
+  },
+  {
+   "index": 10,
+   "filename": "frame_011.webp",
+   "timestampIst": "10:10:36",
+   "elapsedSec": 13.527,
+   "lat": 15.52778,
+   "lng": 80.013937,
+   "heading": 299.4,
+   "landmark": null
+  },
+  {
+   "index": 11,
+   "filename": "frame_012.webp",
+   "timestampIst": "10:10:37",
+   "elapsedSec": 14.184,
+   "lat": 15.527831,
+   "lng": 80.013844,
+   "heading": 299.4,
+   "landmark": null
+  },
+  {
+   "index": 12,
+   "filename": "frame_013.webp",
+   "timestampIst": "10:10:38",
+   "elapsedSec": 15.082,
+   "lat": 15.527901,
+   "lng": 80.013717,
+   "heading": 299.4,
+   "landmark": null
+  },
+  {
+   "index": 13,
+   "filename": "frame_014.webp",
+   "timestampIst": "10:10:39",
+   "elapsedSec": 15.863,
+   "lat": 15.527961,
+   "lng": 80.013607,
+   "heading": 299.4,
+   "landmark": null
+  },
+  {
+   "index": 14,
+   "filename": "frame_015.webp",
+   "timestampIst": "10:10:39",
+   "elapsedSec": 16.706,
+   "lat": 15.528027,
+   "lng": 80.013487,
+   "heading": 299.4,
+   "landmark": "Revat Laboratories (Kurnool Rd, opp. Tobacco Board), left side"
+  },
+  {
+   "index": 15,
+   "filename": "frame_016.webp",
+   "timestampIst": "10:10:40",
+   "elapsedSec": 17.518,
+   "lat": 15.52809,
+   "lng": 80.013372,
+   "heading": 299.4,
+   "landmark": null
+  },
+  {
+   "index": 16,
+   "filename": "frame_017.webp",
+   "timestampIst": "10:10:41",
+   "elapsedSec": 18.147,
+   "lat": 15.528138,
+   "lng": 80.013283,
+   "heading": 299.3,
+   "landmark": null
+  },
+  {
+   "index": 17,
+   "filename": "frame_018.webp",
+   "timestampIst": "10:10:41",
+   "elapsedSec": 18.804,
+   "lat": 15.528189,
+   "lng": 80.01319,
+   "heading": 299.3,
+   "landmark": null
+  },
+  {
+   "index": 18,
+   "filename": "frame_019.webp",
+   "timestampIst": "10:10:42",
+   "elapsedSec": 19.397,
+   "lat": 15.528235,
+   "lng": 80.013106,
+   "heading": 299.3,
+   "landmark": null
+  },
+  {
+   "index": 19,
+   "filename": "frame_020.webp",
+   "timestampIst": "10:11:09",
+   "elapsedSec": 46.456,
+   "lat": 15.530473,
+   "lng": 80.009365,
+   "heading": 303.6,
+   "landmark": "Pernamitta hill (rocky hill) visible ahead on the left; APSRTC bus ahead"
+  },
+  {
+   "index": 20,
+   "filename": "frame_021.webp",
+   "timestampIst": "10:11:50",
+   "elapsedSec": 86.943,
+   "lat": 15.533916,
+   "lng": 80.003842,
+   "heading": 286.4,
+   "landmark": null
+  },
+  {
+   "index": 21,
+   "filename": "frame_022.webp",
+   "timestampIst": "10:11:53",
+   "elapsedSec": 90.176,
+   "lat": 15.53399,
+   "lng": 80.003325,
+   "heading": 270.4,
+   "landmark": null
+  },
+  {
+   "index": 22,
+   "filename": "frame_023.webp",
+   "timestampIst": "10:11:53",
+   "elapsedSec": 90.701,
+   "lat": 15.533991,
+   "lng": 80.00324,
+   "heading": 270.4,
+   "landmark": null
+  },
+  {
+   "index": 23,
+   "filename": "frame_024.webp",
+   "timestampIst": "10:11:54",
+   "elapsedSec": 91.188,
+   "lat": 15.533991,
+   "lng": 80.003161,
+   "heading": 270.4,
+   "landmark": null
+  },
+  {
+   "index": 24,
+   "filename": "frame_025.webp",
+   "timestampIst": "10:11:58",
+   "elapsedSec": 95.328,
+   "lat": 15.533987,
+   "lng": 80.002488,
+   "heading": 269.2,
+   "landmark": null
+  },
+  {
+   "index": 25,
+   "filename": "frame_026.webp",
+   "timestampIst": "10:11:59",
+   "elapsedSec": 96.527,
+   "lat": 15.533984,
+   "lng": 80.002293,
+   "heading": 269.2,
+   "landmark": null
+  },
+  {
+   "index": 26,
+   "filename": "frame_027.webp",
+   "timestampIst": "10:12:01",
+   "elapsedSec": 98.107,
+   "lat": 15.533979,
+   "lng": 80.002036,
+   "heading": 268.4,
+   "landmark": null
+  },
+  {
+   "index": 27,
+   "filename": "frame_028.webp",
+   "timestampIst": "10:12:01",
+   "elapsedSec": 98.705,
+   "lat": 15.533976,
+   "lng": 80.001939,
+   "heading": 268.4,
+   "landmark": null
+  },
+  {
+   "index": 28,
+   "filename": "frame_029.webp",
+   "timestampIst": "10:12:02",
+   "elapsedSec": 99.344,
+   "lat": 15.533973,
+   "lng": 80.001835,
+   "heading": 268.4,
+   "landmark": "Andhra Kesari University - Pernamitta Campus signboard, left side (first visible)"
+  },
+  {
+   "index": 29,
+   "filename": "frame_030.webp",
+   "timestampIst": "10:12:03",
+   "elapsedSec": 100.415,
+   "lat": 15.53398,
+   "lng": 80.001661,
+   "heading": 274.1,
+   "landmark": "Andhra Kesari University - Pernamitta Campus entrance, left side"
+  },
+  {
+   "index": 30,
+   "filename": "frame_031.webp",
+   "timestampIst": "10:12:04",
+   "elapsedSec": 101.14,
+   "lat": 15.533988,
+   "lng": 80.001544,
+   "heading": 274.1,
+   "landmark": null
+  },
+  {
+   "index": 31,
+   "filename": "frame_032.webp",
+   "timestampIst": "10:12:05",
+   "elapsedSec": 102.809,
+   "lat": 15.534028,
+   "lng": 80.001276,
+   "heading": 280.3,
+   "landmark": null
+  },
+  {
+   "index": 32,
+   "filename": "frame_033.webp",
+   "timestampIst": "10:12:06",
+   "elapsedSec": 103.465,
+   "lat": 15.534047,
+   "lng": 80.001171,
+   "heading": 280.3,
+   "landmark": null
+  },
+  {
+   "index": 33,
+   "filename": "frame_034.webp",
+   "timestampIst": "10:12:07",
+   "elapsedSec": 104.567,
+   "lat": 15.534066,
+   "lng": 80.000993,
+   "heading": 273.5,
+   "landmark": null
+  },
+  {
+   "index": 34,
+   "filename": "frame_035.webp",
+   "timestampIst": "10:12:08",
+   "elapsedSec": 105.21,
+   "lat": 15.534071,
+   "lng": 80.000888,
+   "heading": 268.1,
+   "landmark": null
+  },
+  {
+   "index": 35,
+   "filename": "frame_036.webp",
+   "timestampIst": "10:12:08",
+   "elapsedSec": 105.811,
+   "lat": 15.534068,
+   "lng": 80.000791,
+   "heading": 268.1,
+   "landmark": null
+  },
+  {
+   "index": 36,
+   "filename": "frame_037.webp",
+   "timestampIst": "10:12:09",
+   "elapsedSec": 106.406,
+   "lat": 15.534061,
+   "lng": 80.000694,
+   "heading": 263.7,
+   "landmark": null
+  },
+  {
+   "index": 37,
+   "filename": "frame_038.webp",
+   "timestampIst": "10:12:11",
+   "elapsedSec": 108.29,
+   "lat": 15.534028,
+   "lng": 80.00039,
+   "heading": 262.7,
+   "landmark": null
+  },
+  {
+   "index": 38,
+   "filename": "frame_039.webp",
+   "timestampIst": "10:12:19",
+   "elapsedSec": 116.386,
+   "lat": 15.533891,
+   "lng": 79.999082,
+   "heading": 271.7,
+   "landmark": null
+  },
+  {
+   "index": 39,
+   "filename": "frame_040.webp",
+   "timestampIst": "10:13:11",
+   "elapsedSec": 168.442,
+   "lat": 15.535824,
+   "lng": 79.990862,
+   "heading": 283.8,
+   "landmark": null
+  },
+  {
+   "index": 40,
+   "filename": "frame_041.webp",
+   "timestampIst": "10:13:14",
+   "elapsedSec": 171.576,
+   "lat": 15.535942,
+   "lng": 79.990368,
+   "heading": 283.8,
+   "landmark": null
+  },
+  {
+   "index": 41,
+   "filename": "frame_042.webp",
+   "timestampIst": "10:13:15",
+   "elapsedSec": 172.412,
+   "lat": 15.535975,
+   "lng": 79.990236,
+   "heading": 285.0,
+   "landmark": null
+  },
+  {
+   "index": 42,
+   "filename": "frame_043.webp",
+   "timestampIst": "10:13:17",
+   "elapsedSec": 174.59,
+   "lat": 15.536064,
+   "lng": 79.989894,
+   "heading": 285.0,
+   "landmark": null
+  },
+  {
+   "index": 43,
+   "filename": "frame_044.webp",
+   "timestampIst": "10:13:20",
+   "elapsedSec": 176.9,
+   "lat": 15.536158,
+   "lng": 79.989531,
+   "heading": 285.0,
+   "landmark": null
+  },
+  {
+   "index": 44,
+   "filename": "frame_045.webp",
+   "timestampIst": "10:13:21",
+   "elapsedSec": 178.648,
+   "lat": 15.536229,
+   "lng": 79.989256,
+   "heading": 285.0,
+   "landmark": null
+  },
+  {
+   "index": 45,
+   "filename": "frame_046.webp",
+   "timestampIst": "10:13:22",
+   "elapsedSec": 179.799,
+   "lat": 15.536276,
+   "lng": 79.989076,
+   "heading": 285.0,
+   "landmark": null
+  },
+  {
+   "index": 46,
+   "filename": "frame_047.webp",
+   "timestampIst": "10:13:26",
+   "elapsedSec": 183.518,
+   "lat": 15.536427,
+   "lng": 79.988492,
+   "heading": 285.0,
+   "landmark": "IndianOil (Sree Lakshmi Narayana Filling Station, CNG), left side"
+  },
+  {
+   "index": 47,
+   "filename": "frame_048.webp",
+   "timestampIst": "10:13:28",
+   "elapsedSec": 184.882,
+   "lat": 15.536483,
+   "lng": 79.988277,
+   "heading": 285.0,
+   "landmark": null
+  },
+  {
+   "index": 48,
+   "filename": "frame_049.webp",
+   "timestampIst": "10:13:28",
+   "elapsedSec": 185.624,
+   "lat": 15.536513,
+   "lng": 79.988161,
+   "heading": 285.0,
+   "landmark": null
+  },
+  {
+   "index": 49,
+   "filename": "frame_050.webp",
+   "timestampIst": "10:13:29",
+   "elapsedSec": 186.484,
+   "lat": 15.536547,
+   "lng": 79.988026,
+   "heading": 283.0,
+   "landmark": null
+  },
+  {
+   "index": 50,
+   "filename": "frame_051.webp",
+   "timestampIst": "10:13:30",
+   "elapsedSec": 187.219,
+   "lat": 15.536573,
+   "lng": 79.987909,
+   "heading": 283.0,
+   "landmark": null
+  },
+  {
+   "index": 51,
+   "filename": "frame_052.webp",
+   "timestampIst": "10:13:32",
+   "elapsedSec": 189.095,
+   "lat": 15.53664,
+   "lng": 79.987612,
+   "heading": 283.0,
+   "landmark": null
+  },
+  {
+   "index": 52,
+   "filename": "frame_053.webp",
+   "timestampIst": "10:13:32",
+   "elapsedSec": 189.794,
+   "lat": 15.536665,
+   "lng": 79.987501,
+   "heading": 283.0,
+   "landmark": null
+  },
+  {
+   "index": 53,
+   "filename": "frame_054.webp",
+   "timestampIst": "10:13:33",
+   "elapsedSec": 190.64,
+   "lat": 15.536695,
+   "lng": 79.987367,
+   "heading": 283.0,
+   "landmark": null
+  },
+  {
+   "index": 54,
+   "filename": "frame_055.webp",
+   "timestampIst": "10:13:34",
+   "elapsedSec": 191.764,
+   "lat": 15.536735,
+   "lng": 79.987189,
+   "heading": 283.0,
+   "landmark": null
+  },
+  {
+   "index": 55,
+   "filename": "frame_056.webp",
+   "timestampIst": "10:13:36",
+   "elapsedSec": 193.15,
+   "lat": 15.536784,
+   "lng": 79.98697,
+   "heading": 283.0,
+   "landmark": null
+  }
+ ]
+}
