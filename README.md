@@ -23,7 +23,7 @@ The map engine is [GeoLibre](https://github.com/opengeos/GeoLibre) 3.15.0.
 | **Tour** | Visits nine landmarks, ending at the campus | Same |
 
 Search finds about 1,200 places, plus all four RGUKT campuses and their main buildings, Tirupati and Tirumala landmarks, villages and district headquarters across Andhra Pradesh, and Street View stops such as Revat Laboratories, Pernamitta Hill, Andhra Kesari University – Pernamitta Campus and the IndianOil station. *Morning*, *Noon*, *Golden hour*, *Night*, *Satellite* and *Signs* change the view.
-*Pollution heatmap*, *Population heatmap*, *AP Villages* and *Live Disasters & Alerts* stay off until you turn them on. Pollution uses live Open-Meteo air quality; population follows the IST clock and, when zoomed out, covers all 26 districts. Disaster alerts use live Open-Meteo weather and the USGS earthquake feed, and never invent an emergency.
+*Pollution heatmap*, *Population heatmap*, *AP Villages*, *Live Disasters & Alerts*, *Live Traffic* and *Town Potholes* stay off until you turn them on. Pollution uses live Open-Meteo air quality; population follows the IST clock and, when zoomed out, covers all 26 districts. Disaster alerts use live Open-Meteo weather and the USGS earthquake feed, and never invent an emergency. Live Traffic is an IST time-of-day congestion model for Ongole streets, NH-16, SH-39 and the Tirupati, Vijayawada and Visakhapatnam corridors. Town Potholes shows mapped road-condition notes; *Report Pothole* saves a pin only in this browser.
 *Live sky* matches the light and clouds to Ongole right now. *Street View* opens 56 drive photographs along Kurnool Road (SH-39) through Pernamitta, with a synced map. *Google Street View* opens Google’s pictures at your spot in a new tab, where Google has them.
 **Now in Ongole** shows the current weather and air quality, recent local headlines, and food, shops, temples, hospitals and hotels near you.
 Camera markers and some place cards show real photographs.
@@ -41,7 +41,8 @@ Camera markers and some place cards show real photographs.
 - The 199,213 trees stand where a 1 m canopy map (Meta and World Resources Institute) shows one. Those on the campus were found in the satellite photo. Their shapes are generated.
 - Walls, windows, doors, balconies, water tanks and wall colours are generated, as are road surfaces, markings, poles and wires. They are not photographs of the real places.
 - Name boards carry real names from the map data, on the building nearest to each mapped place. Shutters are generated.
-- **The streets are empty.** There is no free live traffic feed for Ongole, so none is shown. The *Live traffic* links open Google Maps.
+- **The 3D streets are empty.** There is no free live traffic feed for Ongole. *Live Traffic* draws an IST time-of-day model of corridor congestion, with estimated speed and delay. It is not a sensor feed. The *Live traffic* links still open Google Maps.
+- **Town potholes** are mapped reference notes for known rough stretches, plus any pins you save with *Report Pothole*. Those pins stay in this browser only.
 - The SSN / RGUKT campus is modelled by hand. The plan (blocks, drives, courts, ground, gate) is traced from the satellite photo; storeys, arches, domes, gate, statue, painted walls and garden tables follow photographs. Heights and small details are approximate.
 - RK Valley, Nuzvid and Srikakulam are walkable campus scenes built from published layouts and photographs. They are not satellite surveys.
 - Tirupati and Tirumala sit on the satellite photo of the Seshachalam hills. The Venkateswara temple, ghat road, Alipiri footpath and town landmarks are modelled on that ground. Heights and small details are approximate. The page still opens in Ongole.
@@ -66,6 +67,7 @@ Camera markers and some place cards show real photographs.
 | `site/assets/tirupati.js` | Tirumala temple, ghat road and Tirupati landmarks on the satellite hills |
 | `site/assets/live.js` | Weather, air and headlines |
 | `site/assets/disasters.js` | Live Open-Meteo and USGS disaster checks |
+| `site/assets/traffic.js`, `potholes.js` | IST traffic corridors and town road-condition notes |
 | `site/assets/streetview.js`, `site/streetview/` | Kurnool Road Street View photographs and viewer |
 | `config/` | The GeoLibre project, map style and lock-down policy |
 | `scripts/` | `build_site.py` makes the site; `build_news.py` gathers headlines; `fetch_sources.py`, `build_data.py`, `build_trees.py`, `build_relief.py` and `build_shift.py` remake the data |
