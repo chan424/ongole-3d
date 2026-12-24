@@ -86,6 +86,25 @@ export const SITES = {
       { at: [83.8258, 18.28662], r: 0.001, kind: "gate", road: 1.22, label: "Main gate" },
     ],
   },
+  tirupati: {
+    name: "Tirupati & Tirumala",
+    people: "Pilgrim town and hill temple: Tirupati streets by day, Tirumala queues through the day and evening",
+    box: [79.33, 13.60, 79.46, 13.70],
+    samples: [
+      [79.3474, 13.6833],
+      [79.4192, 13.6288],
+      [79.3998, 13.6504],
+      [79.4478, 13.6073],
+    ],
+    hot: [
+      { at: [79.3474, 13.6833], r: 0.0032, kind: "civic", road: 1.05, label: "Tirumala temple" },
+      { at: [79.3487, 13.68215], r: 0.0024, kind: "transit", road: 1.18, label: "Vaikuntam queues" },
+      { at: [79.4193, 13.6284], r: 0.0034, kind: "transit", road: 1.2, label: "Tirupati station" },
+      { at: [79.4165, 13.63], r: 0.0026, kind: "civic", road: 1.08, label: "Govindaraja Temple" },
+      { at: [79.3998, 13.6504], r: 0.0022, kind: "gate", road: 1.16, label: "Alipiri" },
+      { at: [79.4478, 13.6073], r: 0.0024, kind: "civic", road: 1.02, label: "Tiruchanur" },
+    ],
+  },
 };
 
 const INDIA_BANDS = [
@@ -209,7 +228,7 @@ export async function airQuality(id) {
     return out;
   } catch {
     if (hit) return { ...hit, live: false, cached: true, at: Date.now() };
-    const guess = { ongole: 118, rkv: 62, nuzvid: 74, sklm: 68 }[id] ?? 80;
+    const guess = { ongole: 118, rkv: 62, nuzvid: 74, sklm: 68, tirupati: 72 }[id] ?? 80;
     const points = site.samples.map(([lng, lat], i) => ({
       lng,
       lat,

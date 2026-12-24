@@ -1,22 +1,29 @@
-// Draws the RK Valley, Nuzvid and Srikakulam campuses on the satellite map,
-// and walks those grounds at street level.
+// Draws the RK Valley, Nuzvid and Srikakulam campuses and the Tirupati /
+// Tirumala showcase on the satellite map, and walks those grounds.
 import { buildCampus, CAMPUSES, toLngLat, toLocal } from "./campuses.js";
+import { buildTirupati, TIRUPATI, toLocal as tirupatiLocal, toLngLat as tirupatiLngLat } from "./tirupati.js";
+
+export const DESTINATIONS = { ...CAMPUSES, tirupati: TIRUPATI };
 
 const VS = `#version 300 es
 uniform mat4 u_m; in vec3 a_pos; in vec4 a_nm; in vec4 a_col;
-out vec3 v_n; out vec4 v_c; out vec3 v_p;
-void main(){ v_p=a_pos; v_n=a_nm.xyz/127.; v_c=a_col; gl_Position=u_m*vec4(a_pos,1.); }`;
+out vec3 v_n; out vec4 v_c; out vec3 v_p; out float v_m;
+void main(){ v_p=a_pos; v_n=a_nm.xyz/127.; v_c=a_col; v_m=a_nm.w; gl_Position=u_m*vec4(a_pos,1.); }`;
 const FS = `#version 300 es
-precision highp float; in vec3 v_n; in vec4 v_c; in vec3 v_p; out vec4 o;
-uniform vec3 u_sun; uniform float u_night; uniform vec3 u_fog;
+precision highp float; in vec3 v_n; in vec4 v_c; in vec3 v_p; in float v_m; out vec4 o;
+uniform vec3 u_sun; uniform float u_night; uniform vec3 u_fog; uniform float u_mist;
 void main(){
   vec3 n=normalize(v_n); if(!gl_FrontFacing) n=-n;
   float d=max(dot(n, normalize(u_sun)),0.);
-  vec3 day=v_c.rgb*(0.42+0.62*d);
-  vec3 eve=v_c.rgb*(0.2+0.38*d)*vec3(1.05,.74,.5);
+  vec3 day=v_c.rgb*(0.78+0.34*d);
+  vec3 eve=v_c.rgb*(0.62+0.34*d)*vec3(1.08,.88,.64);
   vec3 c=mix(day,eve,u_night);
+  if(v_m>2.5 && v_m<3.5) c=mix(c, v_c.rgb*1.35+vec3(.28,.18,.05), max(u_night,0.55));
+  if(v_m>4.5 && v_m<5.5) c+=v_c.rgb*(0.22+0.38*u_night)+vec3(.1,.06,.01)*(0.3+u_night);
+  if(v_m>0.5 && v_m<1.5) c=mix(c, vec3(.08,.52,.82)+v_c.rgb*.25, 0.55);
   float shade=v_c.a>0.9?1.:0.72;
-  o=vec4(mix(c,u_fog,0.04)*shade,1.);
+  float fog=u_mist*(0.04+0.08*clamp(v_p.z*18000.,0.,1.));
+  o=vec4(mix(c,u_fog,0.03+fog)*shade,1.);
 }`;
 
 function compile(gl, type, src) {
@@ -31,7 +38,7 @@ const mercX = (lng) => (lng + 180) / 360;
 const mercY = (lat) => (1 - Math.asinh(Math.tan((lat * Math.PI) / 180)) / Math.PI) / 2;
 
 function pack(id) {
-  const built = buildCampus(id);
+  const built = id === "tirupati" ? buildTirupati() : buildCampus(id);
   const { origin } = built.meta;
   const mpu = 1 / (40075016.686 * Math.cos((origin[1] * Math.PI) / 180));
   const ox = mercX(origin[0]), oy = mercY(origin[1]);
@@ -68,9 +75,11 @@ export function outpostLayer() {
     night: 0,
     sun: [0.35, 0.25, 0.9],
     fog: [0.75, 0.82, 0.88],
+    mist: 0,
     on: true,
     show(id) {
-      active = id && id !== "ongole" ? id : null;
+      active = id && id !== "ongole" && DESTINATIONS[id] ? id : null;
+      this.mist = active === "tirupati" ? 0.12 : 0;
       map?.triggerRepaint();
     },
     onAdd(m, g) {
@@ -89,6 +98,7 @@ export function outpostLayer() {
         sun: gl.getUniformLocation(prog, "u_sun"),
         night: gl.getUniformLocation(prog, "u_night"),
         fog: gl.getUniformLocation(prog, "u_fog"),
+        mist: gl.getUniformLocation(prog, "u_mist"),
       };
     },
     mesh(id) {
@@ -115,7 +125,7 @@ export function outpostLayer() {
       return this.mesh(id).solids;
     },
     render(_, args) {
-      if (!this.on || !active || !CAMPUSES[active]) return;
+      if (!this.on || !active || !DESTINATIONS[active]) return;
       const mesh = this.mesh(active);
       const raw = args?.defaultProjectionData?.mainMatrix ?? args;
       const M = raw instanceof Float32Array ? raw : new Float32Array(raw);
@@ -125,6 +135,7 @@ export function outpostLayer() {
       gl.uniform3fv(u.sun, this.sun);
       gl.uniform1f(u.night, this.night);
       gl.uniform3fv(u.fog, this.fog);
+      gl.uniform1f(u.mist, this.mist);
       gl.enable(gl.DEPTH_TEST);
       gl.depthFunc(gl.LEQUAL);
       gl.disable(gl.CULL_FACE);
@@ -146,7 +157,7 @@ export class CampusWalk {
   }
   start(id, at) {
     this.id = id;
-    const meta = CAMPUSES[id];
+    const meta = DESTINATIONS[id];
     const spot = at ?? meta.spawn;
     this.lng = spot[0];
     this.lat = spot[1];
@@ -175,9 +186,14 @@ export class CampusWalk {
     this.pitch = Math.max(55, Math.min(85, this.pitch + dy));
     this.place();
   }
+  local(lng, lat) {
+    return this.id === "tirupati" ? tirupatiLocal(lng, lat) : toLocal(DESTINATIONS[this.id].origin, lng, lat);
+  }
+  lngLat(x, y) {
+    return this.id === "tirupati" ? tirupatiLngLat(x, y) : toLngLat(DESTINATIONS[this.id].origin, x, y);
+  }
   blocked(lng, lat) {
-    const meta = CAMPUSES[this.id];
-    const [x, y] = toLocal(meta.origin, lng, lat);
+    const [x, y] = this.local(lng, lat);
     return this.layer.solids(this.id).some((b) => Math.abs(x - b.x) < b.w / 2 + 0.6 && Math.abs(y - b.y) < b.d / 2 + 0.6);
   }
   step(dt) {
@@ -190,11 +206,10 @@ export class CampusWalk {
       f /= len;
       s /= len;
       const yaw = ((this.bearing + this.look) * Math.PI) / 180;
-      const speed = 7.2 * run * dt;
+      const speed = (this.id === "tirupati" ? 9.4 : 7.2) * run * dt;
       const east = (Math.sin(yaw) * f + Math.cos(yaw) * s) * speed;
       const north = (Math.cos(yaw) * f - Math.sin(yaw) * s) * speed;
-      const meta = CAMPUSES[this.id];
-      const next = toLngLat(meta.origin, ...toLocal(meta.origin, this.lng, this.lat).map((v, i) => v + (i ? north : east)));
+      const next = this.lngLat(...this.local(this.lng, this.lat).map((v, i) => v + (i ? north : east)));
       if (!this.blocked(next[0], this.lat)) this.lng = next[0];
       if (!this.blocked(this.lng, next[1])) this.lat = next[1];
       this.place();
@@ -202,12 +217,13 @@ export class CampusWalk {
     }
   }
   place() {
+    const up = 1.7;
     this.map.jumpTo({
       center: [this.lng, this.lat],
-      zoom: 18.15,
+      zoom: this.id === "tirupati" ? 17.55 : 18.15,
       pitch: this.pitch,
       bearing: this.bearing + this.look,
-      elevation: 1.7,
+      elevation: up,
     });
   }
 }

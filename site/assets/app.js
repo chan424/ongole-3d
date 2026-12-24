@@ -3,10 +3,12 @@ import { Mover } from "./mover.js";
 import { townLayer } from "./town.js";
 import { theme } from "./theme.js";
 import { sun, weather, news, ago } from "./live.js";
-import { outpostLayer, CampusWalk } from "./outpost.js";
+import { outpostLayer, CampusWalk, DESTINATIONS } from "./outpost.js";
 import { CAMPUSES, allCampusMarks, campusMarks } from "./campuses.js";
+import { TIRUPATI, tirupatiMarks } from "./tirupati.js";
 import { airQuality, aqiBand, airBlobs, peopleBlobs, paintHeat, istHour, SITES } from "./heat.js";
 import { loadStreetView, createStreetView, streetViewPlaces } from "./streetview.js";
+import { liveDisasters, paintDisasters, bannerText, AP_VIEW, AP_BOUNDS, BASINS } from "./disasters.js";
 
 const $ = (id) => document.getElementById(id);
 const CAMPUS = [79.969, 15.5377];
@@ -31,7 +33,11 @@ const world = new World();
 let map, app, mover, town, landmarks = [], places = [], photos = [], mode = "map", card = null, night = false, tourRun = 0;
 let tod = "noon", region = "ongole", outpost = null, walker = null, airOn = false, peopleOn = false, airNow = null, heatTimer = 0;
 let sv = null, svPlaces = [];
+let alertsOn = false, alertNow = null, alertDismissed = false, alertCard = false;
 const campusPlaces = allCampusMarks();
+const tirupatiPlaces = tirupatiMarks();
+const away = () => region !== "ongole";
+const destMeta = (id = region) => DESTINATIONS[id];
 
 // ------------------------------------------------------------------ loading
 function fail(message) {
@@ -75,7 +81,7 @@ async function boot() {
   await land;
   performance.mark("ready:data");
   ({ map, app } = e);
-  if (location.hostname === "localhost" || location.hostname === "127.0.0.1") window.ongole3d = { map, world, get mover() { return mover; }, get town() { return town; }, get outpost() { return outpost; }, get region() { return region; }, get sv() { return sv; }, heat: () => ({ airOn, peopleOn, region }) };
+  if (location.hostname === "localhost" || location.hostname === "127.0.0.1") window.ongole3d = { map, world, get mover() { return mover; }, get town() { return town; }, get outpost() { return outpost; }, get region() { return region; }, get sv() { return sv; }, heat: () => ({ airOn, peopleOn, region }), alerts: () => ({ alertsOn, alertNow }) };
   landmarks = marks.features.map((f) => ({ ...f.properties, at: f.geometry.coordinates }));
   places = list;
   photos = shots;
@@ -108,6 +114,7 @@ async function boot() {
     sv?.showRoute(region === "ongole");
     const order = map.getLayersOrder(); // unlike getStyle(), this lists our own layer
     if (order.indexOf("area-name") < Math.max(order.indexOf(town.id), order.indexOf("layer-route-line"))) for (const id of LABELS) map.moveLayer(id);
+    if (alertsOn) map.setMinZoom(6);
     plain();
     ground();
   };
@@ -135,8 +142,10 @@ async function boot() {
   makeSigns();
   drawMini();
   liveNow();
+  watchAlerts();
   map.on("move", moved);
   map.on("move", drawHeat);
+  map.on("move", drawAlerts);
   measure();
   map.on("click", (ev) => {
     if (mode !== "map") return;
@@ -214,7 +223,7 @@ function plain() {
 // --------------------------------------------------------------------- signs
 const signs = [];
 function makeSigns() {
-  for (const m of [...landmarks, ...campusPlaces]) {
+  for (const m of [...landmarks, ...campusPlaces, ...tirupatiPlaces]) {
     const b = document.createElement("button");
     b.className = m.id === "campus" ? "sign end" : "sign";
     const s = document.createElement("span");
@@ -244,13 +253,13 @@ function placeSigns() {
   const W = innerWidth, H = innerHeight;
   const used = ["board", "view", "stone", "card", "now", "nameplate"].map((id) => $(id).getBoundingClientRect()).filter((r) => r.width).map((r) => [r.x, r.y, r.width, r.height]);
   const street = mode === "walk" || mode === "fly" || mode === "ride";
-  const eye = street ? (region === "ongole" ? [mover.x, mover.y] : [walker.lng, walker.lat]) : map.getCenter().toArray();
-  const face = street ? (region === "ongole" ? mover.bearing + mover.look : walker.bearing + walker.look) : 0;
+    const eye = street ? (away() ? [walker.lng, walker.lat] : [mover.x, mover.y]) : map.getCenter().toArray();
+    const face = street ? (away() ? walker.bearing + walker.look : mover.bearing + mover.look) : 0;
   const reach = mode === "walk" ? 700 : mode === "ride" ? 1200 : 4500;
   const near = signs.map((s) => ({ s, d: metres(eye, s.m.at) })).sort((a, b) => !!a.s.shot - !!b.s.shot || (b.s.m.id === "campus") - (a.s.m.id === "campus") || a.d - b.d);
   for (const { s, d } of near) {
-    let ok = $("signs").hidden === false;
-    if (ok && s.m.campus && (s.m.region ?? "ongole") !== region) ok = false;
+    let ok = $("signs").hidden === false && !alertsOn;
+    if (ok && (s.m.campus || s.m.region === "tirupati") && (s.m.region ?? "ongole") !== region) ok = false;
     if (ok && street) {
       const off = Math.abs((((heading(eye, s.m.at) - face) % 360) + 540) % 360 - 180);
       ok = off < 70 && d < reach && d > 12;
@@ -395,8 +404,8 @@ function moved() {
     placeSigns();
     sv?.placePins();
     const street = mode === "walk" || mode === "fly" || mode === "ride";
-    const at = street ? (region === "ongole" ? [mover.x, mover.y] : [walker.lng, walker.lat]) : map.getCenter().toArray();
-    town.eye = street && region === "ongole" ? [mover.x, mover.y, mover.up] : null;
+    const at = street ? (away() ? [walker.lng, walker.lat] : [mover.x, mover.y]) : map.getCenter().toArray();
+    town.eye = street && !away() ? [mover.x, mover.y, mover.up] : null;
     $("n-tr").href = google.traffic(...at);
     $("needle").parentNode.style.transform = `rotate(${-map.getBearing()}deg)`;
     if (street && region === "ongole") paintMini();
@@ -405,9 +414,9 @@ function moved() {
     lastText = now;
     const km = metres(at, CAMPUS) / 1000;
     $("km").textContent = km < 9.95 ? km.toFixed(1) : Math.round(km);
-    if (street && region !== "ongole") {
-      $("street").textContent = CAMPUSES[region].name;
-      $("area").textContent = CAMPUSES[region].place;
+    if (street && away()) {
+      $("street").textContent = destMeta().name;
+      $("area").textContent = destMeta().place;
     } else if (street) {
       const area = world.area(...at);
       $("street").textContent = streetAt(...at) || area || "Ongole";
@@ -468,17 +477,17 @@ async function go(m, at) {
   const from = mode;
   map.stop();
   if (m === "orbit") m = "map";
-  if (region !== "ongole") {
+  if (away()) {
     if (m === "walk") {
       ui("walk");
-      walker.start(region, at ? [at.x, at.y] : CAMPUSES[region].spawn);
-      $("street").textContent = CAMPUSES[region].name;
-      $("area").textContent = CAMPUSES[region].place;
+      walker.start(region, at ? [at.x, at.y] : destMeta().spawn);
+      $("street").textContent = destMeta().name;
+      $("area").textContent = destMeta().place;
       return;
     }
     walker.stop();
     ui("map");
-    if (m === "map" || m === "fly") flyTo({ ...CAMPUSES[region].view, pitch: m === "fly" ? 70 : CAMPUSES[region].view.pitch });
+    if (m === "map" || m === "fly" || m === "orbit") flyTo({ ...destView(), pitch: m === "fly" ? 70 : destView().pitch });
     return;
   }
   if (m === "tour") return leaveStreet(from, null).then(tour);
@@ -515,7 +524,7 @@ async function leaveStreet(from, view) {
   ui("map");
   if (walker?.running) walker.stop();
   if (!wasStreet) return;
-  if (region !== "ongole") return flyTo(CAMPUSES[region].view);
+  if (away()) return flyTo(destView());
   const at = [mover.x, mover.y], bearing = mover.bearing;
   mover.stop();
   await blink(() => {
@@ -527,6 +536,10 @@ async function leaveStreet(from, view) {
   });
 }
 const flyTo = (o) => (calm ? map.jumpTo(o) : map.flyTo({ duration: 3200, essential: true, ...o }));
+function destView(id = region) {
+  const view = destMeta(id).view;
+  return view;
+}
 async function openStreetView(at) {
   if (!sv) return;
   if (region !== "ongole") await setRegion("ongole", false);
@@ -541,11 +554,11 @@ async function visit(p, view = {}) {
   if (p.sv != null) return openStreetView(p.sv);
   const dest = p.region ?? (p.at && (p.at[0] < BOUNDS[0] || p.at[0] > BOUNDS[2] || p.at[1] < BOUNDS[1] || p.at[1] > BOUNDS[3]) ? region : "ongole");
   if (dest !== region) await setRegion(dest, false);
-  if (region !== "ongole") {
+  if (away()) {
     if (mode === "walk") {
       walker.start(region, p.at);
       ui("walk");
-    } else flyTo({ center: p.at, zoom: p.campus && String(p.id).endsWith("campus") ? 16.4 : 17.2, pitch: 62, bearing: map.getBearing() + 24, ...view });
+    } else flyTo({ center: p.at, zoom: p.campus && String(p.id).endsWith("campus") ? 16.4 : region === "tirupati" ? 17.55 : 17.2, pitch: 58, bearing: map.getBearing() + 18, ...(p.id === "tirumala-temple" || p.id === "ananda-nilayam" || p.id === "pushkarini" || p.id === "tirupati" ? TIRUPATI.temple : {}), ...view });
     showCard(p);
     return;
   }
@@ -730,7 +743,7 @@ function search(q) {
   const box = $("results");
   if (!q) return closeSearch();
   const words = q.split(/\s+/);
-  const all = [...svPlaces, ...campusPlaces.map((l) => ({ ...l, boost: 6, extra: `${l.te ?? ""} ${(l.aliases ?? []).join(" ")}` })), ...landmarks.map((l) => ({ ...l, boost: 3, extra: l.te })), ...places.map(([name, group, x, y]) => ({ name, group, at: [x, y], boost: group === "Area" ? 1 : 0 }))];
+    const all = [...svPlaces, ...campusPlaces.map((l) => ({ ...l, boost: 6, extra: `${l.te ?? ""} ${(l.aliases ?? []).join(" ")}` })), ...tirupatiPlaces.map((l) => ({ ...l, boost: 5, extra: `${l.te ?? ""} ${(l.aliases ?? []).join(" ")}` })), ...landmarks.map((l) => ({ ...l, boost: 3, extra: l.te })), ...places.map(([name, group, x, y]) => ({ name, group, at: [x, y], boost: group === "Area" ? 1 : 0 }))];
   hits = all
     .map((p) => {
       const n = `${p.name} ${p.extra ?? ""} ${p.group ?? ""}`.toLowerCase();
@@ -800,7 +813,7 @@ const MOVE = /^(Key[WASDQE]|Arrow(Up|Down|Left|Right)|Space|Shift(Left|Right))$/
 function keydown(e) {
   if (sv?.key(e)) return;
   if (e.key === "Escape" && mode !== "map") return void go("map");
-  if (region !== "ongole" && mode === "walk" && walker) {
+  if (away() && mode === "walk" && walker) {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.target.closest?.("input")) return;
     if (!MOVE.test(e.code)) return;
@@ -825,7 +838,7 @@ $("look").onpointerdown = (e) => {
 $("look").onpointermove = (e) => {
   if (drag?.id !== e.pointerId) return;
   const k = 0.16;
-  if (region !== "ongole") walker.turnBy(-(e.clientX - drag.x) * k, (e.clientY - drag.y) * k);
+  if (away()) walker.turnBy(-(e.clientX - drag.x) * k, (e.clientY - drag.y) * k);
   else mover.turnBy(-(e.clientX - drag.x) * k, (e.clientY - drag.y) * k);
   drag.x = e.clientX;
   drag.y = e.clientY;
@@ -842,7 +855,7 @@ const stick = (e) => {
   const r = pad.getBoundingClientRect();
   let x = (e.clientX - r.left - r.width / 2) / 45, y = (e.clientY - r.top - r.height / 2) / 45;
   const l = Math.max(1, Math.hypot(x, y));
-  if (walker && region !== "ongole") walker.stick = [x / l, y / l];
+  if (walker && away()) walker.stick = [x / l, y / l];
   else if (mover) mover.stick = [x / l, y / l];
   pad.firstElementChild.style.transform = `translate(${(x / l) * 37}px,${(y / l) * 37}px)`;
 };
@@ -854,7 +867,7 @@ for (const b of document.querySelectorAll("[data-lift]")) {
   b.onpointerup = b.onpointerleave = b.onpointercancel = () => (mover.lift = 0);
 }
 $("seek").oninput = (e) => ((mover.s = (e.target.value / 1000) * mover.length), (mover.arrived = false), (mover.dirty = true), rideButton(mover.paused ? "Go" : "Pause"));
-$("stone").onclick = () => map && (stopTour(), visit(region === "ongole" ? landmarks.find((l) => l.id === "campus") : campusMarks(region)[0]));
+$("stone").onclick = () => map && (stopTour(), visit(region === "ongole" ? landmarks.find((l) => l.id === "campus") : region === "tirupati" ? tirupatiPlaces[1] : campusMarks(region)[0]));
 for (const b of document.querySelectorAll(".modes button")) b.onclick = () => map && (b.blur(), go(b.dataset.mode));
 
 const toggle = (b) => {
@@ -881,6 +894,18 @@ const ACT = {
     drawHeat();
     paintLegend();
   },
+  alerts: async (b) => {
+    const on = b.getAttribute("aria-pressed") !== "true";
+    await setAlerts(on);
+  },
+  "dismiss-alert": () => {
+    alertDismissed = true;
+    $("alertbar").hidden = true;
+  },
+  "close-alert": () => {
+    alertCard = false;
+    $("alertcard").hidden = true;
+  },
   satellite: (b) => ((photo = toggle(b)), ground()),
   signs: (b) => (($("signs").hidden = !toggle(b)), placeSigns()),
   live: (b) => {
@@ -901,7 +926,7 @@ const ACT = {
   north: () => map.easeTo({ bearing: 0 }),
   close: () => (stopTour(), showCard(null)),
   "walk-here": () => card && go("walk", { x: card.at[0], y: card.at[1], bearing: map.getBearing() }),
-  "fly-here": () => card && go("fly", { x: card.at[0], y: card.at[1] - 0.0016, bearing: 0, alt: 80, pitch: 66 }),
+  "fly-here": () => card && (away() ? flyTo({ center: card.at, zoom: 16.8, pitch: 66, bearing: 0 }) : go("fly", { x: card.at[0], y: card.at[1] - 0.0016, bearing: 0, alt: 80, pitch: 66 })),
   pause: () => {
     if (mover.arrived) return void go("ride");
     mover.paused = !mover.paused;
@@ -922,7 +947,7 @@ const ACT = {
 };
 document.addEventListener("click", (e) => {
   const b = e.target.closest("[data-act]");
-  if (b && map && mover) ACT[b.dataset.act](b);
+  if (b && map && mover && ACT[b.dataset.act]) ACT[b.dataset.act](b);
 });
 
 // ------------------------------------------------------------- shared views
@@ -937,9 +962,18 @@ function restore() {
   const [m, ...v] = location.hash.slice(1).split("/");
   const [x, y, bearing, pitch, last] = v.map(Number);
   if (v.length !== 5 || ![x, y, bearing, pitch, last].every(Number.isFinite)) return;
-  if (x < BOUNDS[0] || x > BOUNDS[2] || y < BOUNDS[1] || y > BOUNDS[3]) return;
-  if (m === "map") map.jumpTo({ center: [x, y], bearing, pitch: Math.min(85, Math.max(0, pitch)), zoom: last });
-  else if (m === "walk" || m === "fly") go(m, { exact: true, x, y, bearing, pitch: Math.min(85, Math.max(25, pitch)), alt: Math.min(900, Math.max(6, last)) });
+  const inOngole = x >= BOUNDS[0] && x <= BOUNDS[2] && y >= BOUNDS[1] && y <= BOUNDS[3];
+  const inTirupati = x >= 79.32 && x <= 79.47 && y >= 13.59 && y <= 13.71;
+  const campus = Object.values(CAMPUSES).find((c) => Math.hypot(x - c.origin[0], y - c.origin[1]) < 0.03);
+  if (!inOngole && !inTirupati && !campus && !(x >= AP_BOUNDS[0] && x <= AP_BOUNDS[2] && y >= AP_BOUNDS[1] && y <= AP_BOUNDS[3])) return;
+  const jump = async () => {
+    if (inTirupati) await setRegion("tirupati", false);
+    else if (campus) await setRegion(campus.id, false);
+    else if (!inOngole) map.setMaxBounds(null);
+    if (m === "map") map.jumpTo({ center: [x, y], bearing, pitch: Math.min(85, Math.max(0, pitch)), zoom: last });
+    else if (m === "walk" || m === "fly") go(m, { exact: true, x, y, bearing, pitch: Math.min(85, Math.max(25, pitch)), alt: Math.min(900, Math.max(6, last)) });
+  };
+  jump();
 }
 function restoreStreet() {
   const m = location.hash.slice(1).split("/")[0];
@@ -954,10 +988,10 @@ addEventListener("pagehide", (e) => {
   world.walls.clear();
   $("map").remove();
 });
-addEventListener("resize", () => map && (measure(), rest(), moved(), drawHeat()));
+addEventListener("resize", () => map && (measure(), rest(), moved(), drawHeat(), drawAlerts()));
 
-function heatCanvas() {
-  const c = $("heat");
+function heatCanvas(id = "heat") {
+  const c = $(id);
   const dpr = Math.min(devicePixelRatio || 1, 2);
   const w = Math.floor(innerWidth * dpr), h = Math.floor(innerHeight * dpr);
   if (c.width !== w || c.height !== h) (c.width = w), (c.height = h);
@@ -1018,11 +1052,16 @@ function showOngole(on) {
   document.querySelector('[data-act="sv"]').hidden = !on;
   $("sv-entry").hidden = !on;
   sv?.showRoute(on);
-  for (const b of $("fly").querySelectorAll("button")) b.hidden = !on && b.dataset.fly !== "walk-campus" && b.dataset.fly !== "campus";
-  $("fly").querySelector('[data-fly="campus"]').textContent = on ? "RGUKT Ongole" : CAMPUSES[region]?.name ?? "Campus";
+  const tiruFly = new Set(["tirumala-temple", "alipiri", "ghat-road", "kapila", "govindaraja", "padmavathi", "tirupati-station", "walk-campus"]);
+  for (const b of $("fly").querySelectorAll("button")) {
+    if (region === "tirupati") b.hidden = !tiruFly.has(b.dataset.fly);
+    else b.hidden = !on && b.dataset.fly !== "walk-campus" && b.dataset.fly !== "campus";
+  }
+  $("fly").querySelector('[data-fly="campus"]').textContent = on ? "RGUKT Ongole" : destMeta()?.name ?? "Campus";
   $("fly").querySelector('[data-fly="walk-campus"]').hidden = false;
-  $("fly").querySelector('[data-fly="walk-campus"]').textContent = on ? "Walk RGUKT Campus" : "Walk this campus";
-  const place = on ? { te: "ఒంగోలు", en: "Ongole" } : { rkv: { te: "ఆర్‌కే వ్యాలీ", en: "RK Valley" }, nuzvid: { te: "నూజివీడు", en: "Nuzvid" }, sklm: { te: "శ్రీకాకుళం", en: "Srikakulam" } }[region];
+  $("fly").querySelector('[data-fly="walk-campus"]').textContent = on ? "Walk RGUKT Campus" : region === "tirupati" ? "Walk Tirumala" : "Walk this campus";
+  for (const b of document.querySelectorAll('.modes [data-mode="ride"], .modes [data-mode="tour"]')) b.hidden = !on;
+  const place = on ? { te: "ఒంగోలు", en: "Ongole" } : { rkv: { te: "ఆర్‌కే వ్యాలీ", en: "RK Valley" }, nuzvid: { te: "నూజివీడు", en: "Nuzvid" }, sklm: { te: "శ్రీకాకుళం", en: "Srikakulam" }, tirupati: { te: "తిరుపతి", en: "Tirupati" } }[region];
   if (place) {
     $("place-te").textContent = place.te;
     $("place-en").textContent = place.en;
@@ -1042,6 +1081,7 @@ async function setRegion(id, fly = true) {
   region = id;
   document.body.dataset.region = id;
   for (const b of $("switch").children) b.setAttribute("aria-pressed", String(b.dataset.region === id));
+  $("dest").querySelector("[data-region]")?.setAttribute("aria-pressed", String(id === "tirupati"));
   clearHeat();
   walker?.stop();
   sv?.close();
@@ -1050,33 +1090,52 @@ async function setRegion(id, fly = true) {
     ui("map");
   }
   outpost?.show(id);
-  map.setMaxBounds(id === "ongole" ? [BOUNDS[0] - 0.05, BOUNDS[1] - 0.05, BOUNDS[2] + 0.05, BOUNDS[3] + 0.05] : null);
+  map.setCenterClampedToGround(true);
+  if (alertsOn) map.setMaxBounds(null);
+  else if (id === "ongole") map.setMaxBounds([BOUNDS[0] - 0.05, BOUNDS[1] - 0.05, BOUNDS[2] + 0.05, BOUNDS[3] + 0.05]);
+  else if (id === "tirupati") map.setMaxBounds([79.30, 13.58, 79.48, 13.72]);
+  else map.setMaxBounds(null);
   showOngole(id === "ongole");
   photo = true;
   ground();
   if (fly) {
     if (id === "ongole") flyTo({ center: [80.045, 15.505], zoom: 14.6, pitch: 50, bearing: -20 });
-    else flyTo(CAMPUSES[id].view);
+    else flyTo(destView(id));
+    map.setCenterClampedToGround(true);
   }
   $("help").hidden = false;
   $("help").textContent = id === "ongole" ? "" : "Drag to orbit. Scroll to zoom. Walk uses W A S D.";
   $("help").hidden = id === "ongole";
   drawHeat();
   paintLegend();
+  drawAlerts();
 }
 
 async function flyPlace(id) {
+  if (id === "tirupati") return setRegion("tirupati");
   if (id === "walk-campus") {
-    if (region !== "ongole") return go("walk");
+    if (away()) return go("walk");
     return go("walk", CAMPUS_GATE);
   }
-  if (id === "campus" && region !== "ongole") return visit(campusMarks(region)[0]);
-  if (region !== "ongole") return;
+  if (id === "campus" && away()) return visit(region === "tirupati" ? tirupatiPlaces[1] : campusMarks(region)[0]);
+  if (id === "ghat-road" || id === "seven-hills") {
+    if (region !== "tirupati") await setRegion("tirupati", false);
+    flyTo(TIRUPATI.aerial);
+    showCard(tirupatiPlaces.find((p) => p.id === "ghat-road"));
+    return;
+  }
+  const tiru = tirupatiPlaces.find((p) => p.id === id);
+  if (tiru) return visit(tiru);
+  if (away()) return;
   const mark = landmarks.find((l) => l.id === id);
   if (mark) visit(mark);
 }
 
 $("switch").onclick = (e) => {
+  const b = e.target.closest("[data-region]");
+  if (b) setRegion(b.dataset.region);
+};
+$("dest").onclick = (e) => {
   const b = e.target.closest("[data-region]");
   if (b) setRegion(b.dataset.region);
 };
@@ -1086,8 +1145,88 @@ $("fly").onclick = (e) => {
 };
 $("campus").addEventListener("contextmenu", (e) => e.preventDefault());
 
+function drawAlerts() {
+  $("alerts").hidden = !alertsOn;
+  if (!alertsOn || !map) return;
+  paintDisasters(heatCanvas("alerts"), map, alertNow);
+}
+function paintAlertCard() {
+  $("alertcard").hidden = !alertCard;
+  if (!alertCard) return;
+  const live = alertNow?.alerts ?? [];
+  $("a-title").textContent = live.length ? "Active live alerts" : "No active live emergency";
+  $("a-note").textContent = live.length
+    ? "These alerts come from live Open-Meteo weather and the USGS earthquake feed. Baseline risk zones are shown separately and are not emergencies."
+    : "Live feeds show no severe weather, cyclone, flood, heatwave or earthquake alert for Andhra Pradesh right now. Blue coastal and river overlays are baseline risk zones, not active emergencies.";
+  const items = [
+    ...live.map((a) => ({ live: true, title: a.title, detail: a.detail })),
+    { live: false, title: "Coastal cyclone watch corridor", detail: "Baseline Bay of Bengal / Andhra coast risk zone. Not an active cyclone unless a live alert is listed above." },
+    ...BASINS.map((b) => ({ live: false, title: b.name, detail: "Baseline flood-prone river basin. Not an active flood unless a live heavy-rain alert is listed above." })),
+  ];
+  $("a-list").replaceChildren(
+    ...items.map((it) => {
+      const li = document.createElement("li");
+      const b = document.createElement("b");
+      b.className = it.live ? "live" : "base";
+      b.textContent = `${it.live ? "Live alert" : "Baseline risk"} · ${it.title}`;
+      const s = document.createElement("span");
+      s.textContent = it.detail;
+      li.append(b, s);
+      return li;
+    }),
+  );
+  const src = alertNow?.failed ? "Live feeds did not answer. No emergency is invented." : `${alertNow?.weatherLive ? "Open-Meteo live" : "Open-Meteo unavailable"} · ${alertNow?.quakeLive ? "USGS live" : "USGS unavailable"}`;
+  $("a-fine").textContent = `${src} · ${alertNow ? new Date(alertNow.at).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata" }) : ""} IST`;
+}
+function paintBanner() {
+  const text = bannerText(alertNow);
+  const show = Boolean(text) && !alertDismissed;
+  $("alertbar").hidden = !show;
+  if (show) $("alerttext").textContent = text;
+}
+async function refreshAlerts() {
+  try {
+    alertNow = await liveDisasters();
+  } catch {
+    alertNow = { at: Date.now(), live: false, weatherLive: false, quakeLive: false, points: [], quakes: [], alerts: [], failed: true };
+  }
+  paintBanner();
+  if (alertsOn) drawAlerts(), paintAlertCard();
+}
+async function watchAlerts() {
+  await refreshAlerts();
+  setInterval(() => !document.hidden && refreshAlerts(), 10 * 60e3);
+}
+async function setAlerts(on) {
+  alertsOn = on;
+  for (const b of document.querySelectorAll('[data-act="alerts"]')) b.setAttribute("aria-pressed", String(on));
+  if (on) {
+    alertCard = true;
+    map.setMaxBounds(null);
+    map.setMinZoom(5);
+    map.setCenterClampedToGround(true);
+    outpost?.show(null);
+    if (!alertNow) await refreshAlerts();
+    map.jumpTo(AP_VIEW);
+    map.setZoom(AP_VIEW.zoom);
+    flyTo(AP_VIEW);
+    drawAlerts();
+    paintAlertCard();
+  } else {
+    alertCard = false;
+    $("alertcard").hidden = true;
+    $("alerts").hidden = true;
+    map.setMinZoom(0);
+    outpost?.show(region);
+    if (region === "ongole") map.setMaxBounds([BOUNDS[0] - 0.05, BOUNDS[1] - 0.05, BOUNDS[2] + 0.05, BOUNDS[3] + 0.05]);
+    else if (region === "tirupati") map.setMaxBounds([79.30, 13.58, 79.48, 13.72]);
+    flyTo(region === "ongole" ? { center: [80.045, 15.505], zoom: 14.6, pitch: 50, bearing: -20 } : destView());
+  }
+}
+
 setInterval(() => {
   if (peopleOn) drawHeat(), paintLegend();
   else if (airOn) drawHeat();
+  if (alertsOn) drawAlerts();
 }, 1000);
 setInterval(() => refreshAir(), 12 * 60e3);

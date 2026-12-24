@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://wayback.maptiles.arcgis.com https://wayback-a.maptiles.arcgis.com https://wayback-b.maptiles.arcgis.com https://api.open-meteo.com https://air-quality-api.open-meteo.com; frame-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://wayback.maptiles.arcgis.com https://wayback-a.maptiles.arcgis.com https://wayback-b.maptiles.arcgis.com https://api.open-meteo.com https://air-quality-api.open-meteo.com https://earthquake.usgs.gov; frame-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Ongole in 3D</title>
@@ -16,15 +16,22 @@
 <iframe id="map" title="3D map of Ongole" allow="fullscreen"></iframe>
 <canvas id="campus" hidden></canvas>
 <canvas id="heat" hidden></canvas>
+<canvas id="alerts" hidden></canvas>
 <div id="look" aria-hidden="true"></div>
 <div id="signs"></div>
 <div id="fade"></div>
+<div class="alertbar" id="alertbar" hidden role="status">
+  <strong>Emergency alert</strong>
+  <span id="alerttext"></span>
+  <button type="button" data-act="alerts" aria-pressed="false">Show on map</button>
+  <button type="button" class="x" data-act="dismiss-alert" aria-label="Dismiss alert">×</button>
+</div>
 
 <header class="board" id="board">
   <h1><span lang="te" id="place-te">ఒంగోలు</span> <span id="place-en">Ongole</span></h1>
   <div class="search">
     <label class="sr" for="q">Search campuses, buildings and places</label>
-    <input id="q" type="search" placeholder="Search campuses, buildings, places" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="results" aria-autocomplete="list">
+    <input id="q" type="search" placeholder="Search campuses, Tirupati, buildings, places" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="results" aria-autocomplete="list">
     <ul id="results" role="listbox" aria-label="Search results" hidden></ul>
   </div>
   <button class="now" data-act="now" id="nowbar" aria-expanded="false" aria-controls="now"><b id="nowtext">Now in Ongole</b><span id="nowmore">Weather, news and places</span></button>
@@ -44,6 +51,7 @@
   <button data-act="live" aria-pressed="false" title="Match the light and clouds to Ongole right now">Live sky</button>
   <button data-act="air" aria-pressed="false">Pollution heatmap</button>
   <button data-act="people" aria-pressed="false">Population heatmap</button>
+  <button data-act="alerts" aria-pressed="false">Live Disasters &amp; Alerts</button>
   <button data-act="sv">Street View</button>
   <button data-act="streetview" title="Opens Google Street View at this spot in a new tab">Google Street View ↗</button>
   <button data-act="share">Copy link</button>
@@ -55,6 +63,9 @@
   <button data-region="nuzvid" aria-pressed="false">Nuzvid</button>
   <button data-region="sklm" aria-pressed="false">Srikakulam</button>
 </nav>
+<nav class="dest" id="dest" aria-label="Featured destination">
+  <button data-region="tirupati" aria-pressed="false">Tirupati &amp; Tirumala</button>
+</nav>
 
 <nav class="fly" id="fly" aria-label="Fly to a place">
   <button data-fly="campus">RGUKT Ongole</button>
@@ -64,7 +75,24 @@
   <button data-fly="bus">Bus Stand</button>
   <button data-fly="collector">Collectorate</button>
   <button data-fly="tank">Tank</button>
+  <button data-fly="tirupati">Tirupati</button>
+  <button data-fly="tirumala-temple" hidden>Tirumala Temple</button>
+  <button data-fly="alipiri" hidden>Alipiri</button>
+  <button data-fly="ghat-road" hidden>Ghat Road</button>
+  <button data-fly="kapila" hidden>Kapila Theertham</button>
+  <button data-fly="govindaraja" hidden>Govindaraja</button>
+  <button data-fly="padmavathi" hidden>Tiruchanur</button>
+  <button data-fly="tirupati-station" hidden>Station</button>
 </nav>
+
+<aside class="card alert-card" id="alertcard" hidden aria-live="polite">
+  <button class="x" data-act="close-alert" aria-label="Close">×</button>
+  <p class="te" id="a-kicker">Andhra Pradesh</p>
+  <h2 id="a-title">Live disasters &amp; alerts</h2>
+  <p id="a-note"></p>
+  <ul id="a-list"></ul>
+  <p class="fine" id="a-fine"></p>
+</aside>
 
 <aside class="legend" id="legend" hidden>
   <strong id="leg-title">Heatmap</strong>

@@ -5,7 +5,7 @@ or ride 11 km from the railway station to the SSN / RGUKT campus.
 
 **Open the map: https://chan424.github.io/ongole-3d/**
 
-The same page also opens the other three RGUKT campuses — RK Valley, Nuzvid and Srikakulam — from the campus switcher or the search box. Search finds each campus, its aliases such as IIIT Nuzvid or SSN, and landmarks such as the Main Gate, Academic Blocks, Central Library, Auditorium, hostels and Sports Ground. Each campus can be orbited from the air or walked at street level.
+The same page also opens the other three RGUKT campuses — RK Valley, Nuzvid and Srikakulam — from the campus switcher or the search box. Search finds each campus, its aliases such as IIIT Nuzvid or SSN, and landmarks such as the Main Gate, Academic Blocks, Central Library, Auditorium, hostels and Sports Ground. Each campus can be orbited from the air or walked at street level. Tirupati and Tirumala are a featured destination from search or the Tirupati fly option; the page still opens in Ongole, and the four RGUKT campuses stay the main switcher.
 
 ![Ongole from above, with buildings in 3D and bilingual road signs](docs/map.jpg)
 
@@ -22,8 +22,8 @@ The map engine is [GeoLibre](https://github.com/opengeos/GeoLibre) 3.15.0.
 | **Ride to RGUKT** | Pause, change speed or slide along the route | Same |
 | **Tour** | Visits nine landmarks, ending at the campus | Same |
 
-Search finds about 1,200 places, plus all four RGUKT campuses and their main buildings, and Street View stops such as Revat Laboratories, Pernamitta Hill, Andhra Kesari University – Pernamitta Campus and the IndianOil station. *Morning*, *Noon*, *Golden hour*, *Night*, *Satellite* and *Signs* change the view.
-*Pollution heatmap* and *Population heatmap* stay off until you turn them on. Pollution uses live Open-Meteo air quality; population follows the IST clock.
+Search finds about 1,200 places, plus all four RGUKT campuses and their main buildings, Tirupati and Tirumala landmarks, and Street View stops such as Revat Laboratories, Pernamitta Hill, Andhra Kesari University – Pernamitta Campus and the IndianOil station. *Morning*, *Noon*, *Golden hour*, *Night*, *Satellite* and *Signs* change the view.
+*Pollution heatmap*, *Population heatmap* and *Live Disasters & Alerts* stay off until you turn them on. Pollution uses live Open-Meteo air quality; population follows the IST clock. Disaster alerts use live Open-Meteo weather and the USGS earthquake feed, and never invent an emergency.
 *Live sky* matches the light and clouds to Ongole right now. *Street View* opens 56 drive photographs along Kurnool Road (SH-39) through Pernamitta, with a synced map. *Google Street View* opens Google’s pictures at your spot in a new tab, where Google has them.
 **Now in Ongole** shows the current weather and air quality, recent local headlines, and food, shops, temples, hospitals and hotels near you.
 Camera markers and some place cards show real photographs.
@@ -43,6 +43,8 @@ Camera markers and some place cards show real photographs.
 - Name boards carry real names from the map data, on the building nearest to each mapped place. Shutters are generated.
 - **The streets are empty.** There is no free live traffic feed for Ongole, so none is shown. The *Live traffic* links open Google Maps.
 - The SSN / RGUKT campus is modelled by hand. The plan (blocks, drives, courts, ground, gate) is traced from the satellite photo; storeys, arches, domes, gate, statue, painted walls and garden tables follow photographs. Heights and small details are approximate.
+- RK Valley, Nuzvid and Srikakulam are walkable campus scenes built from published layouts and photographs. They are not satellite surveys.
+- Tirupati and Tirumala sit on the satellite photo of the Seshachalam hills. The Venkateswara temple, ghat road, Alipiri footpath and town landmarks are modelled on that ground. Heights and small details are approximate. The page still opens in Ongole.
 - Temples, mosques and churches get a typical roof for their kind. The Jewett church is coloured after photographs.
 - Weather and air quality are model values for the town from Open-Meteo, not a sensor on a street.
 - Headlines are chosen by keywords from publishers' feeds every six hours. Stories about crime and deaths are left out.
@@ -60,7 +62,9 @@ Camera markers and some place cards show real photographs.
 | `plugin/` | A small GeoLibre plugin that hands the map to the explorer page |
 | `site/assets/town.js`, `shaders.js` | Draw the buildings, shadows, trees and roads over the GeoLibre map |
 | `site/assets/campus.js`, `props.js`, `geo.js` | Models of the campus, poles and temple, mosque and church roofs, built in code |
+| `site/assets/tirupati.js` | Tirumala temple, ghat road and Tirupati landmarks on the satellite hills |
 | `site/assets/live.js` | Weather, air and headlines |
+| `site/assets/disasters.js` | Live Open-Meteo and USGS disaster checks |
 | `site/assets/streetview.js`, `site/streetview/` | Kurnool Road Street View photographs and viewer |
 | `config/` | The GeoLibre project, map style and lock-down policy |
 | `scripts/` | `build_site.py` makes the site; `build_news.py` gathers headlines; `fetch_sources.py`, `build_data.py`, `build_trees.py`, `build_relief.py` and `build_shift.py` remake the data |
@@ -89,4 +93,4 @@ land heights derived from Copernicus GLO-30, © DLR e.V. 2010-2014 and © Airbus
 Satellite images are loaded live from Esri World Imagery (© Esri, Maxar, Earthstar Geographics) and are not stored here,
 apart from the screenshots above. Surface textures: [Poly Haven](https://polyhaven.com/license), CC0.
 Photographs in `site/photos/` are from Wikimedia Commons, resized; each author and licence is in `site/data/photos.json` and on the credits page.
-Weather and air quality: [Open-Meteo](https://open-meteo.com/), CC BY 4.0. Headlines belong to their publishers and link to them. Typeface: Anek Telugu, SIL Open Font License.
+Weather and air quality: [Open-Meteo](https://open-meteo.com/), CC BY 4.0. Earthquake readings: [USGS](https://earthquake.usgs.gov/). Headlines belong to their publishers and link to them. Typeface: Anek Telugu, SIL Open Font License.

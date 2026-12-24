@@ -136,7 +136,7 @@
  },
  "preferences": {
   "map": {
-   "minZoom": 11,
+   "minZoom": 6,
    "maxZoom": 24,
    "maxPitch": 85,
    "terrainEnabled": false,
