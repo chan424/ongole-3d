@@ -27,7 +27,7 @@ float shade(vec3 p, vec3 n){
 vec3 lits(vec3 c, vec3 n, float ao, float sh){
   float d=max(dot(n,u_sun),0.)*sh*(1.-u_dull*.85);
   // sky above, warm bounce from the ground below, sun
-  vec3 day=c*(mix(vec3(.40,.37,.33),vec3(.50,.58,.70),n.z*.5+.5)*(ao*(1.+u_dull*.22))+vec3(.78,.70,.57)*d);
+  vec3 day=c*(mix(vec3(.42,.37,.31),vec3(.50,.58,.70),n.z*.5+.5)*(ao*(1.+u_dull*.22))+vec3(.84,.72,.54)*d);
   day+=c*vec3(.06,.07,.09)*smoothstep(.55,.9,min(c.r,c.b))*ao; vec3 eve=c*(mix(vec3(.16,.14,.15),vec3(.18,.20,.31),n.z*.5+.5)*ao+vec3(.40,.20,.09)*d);
   return mix(day,eve,u_night);
 }
@@ -403,7 +403,7 @@ float fbm(vec2 p){ float s=0.,a=.5; for(int i=0;i<4;i++){ s+=a*vn(p); p=mat2(.8,
 void main(){
   vec4 a=u_inv*vec4(v_q,-.5,1.), b=u_inv*vec4(v_q,.9,1.); vec3 d=normalize(b.xyz/b.w-a.xyz/a.w); if(d.z<-.004) discard;
   float z=max(d.z,0.), s=max(dot(d,u_sun),0.);
-  vec3 c=mix(vec3(.80,.87,.92),vec3(.25,.48,.80),pow(smoothstep(0.,.62,z),.55)); c+=vec3(.35,.26,.14)*pow(s,8.)*.5+vec3(1.,.9,.7)*pow(s,900.)*2.;
+  vec3 c=mix(vec3(.84,.86,.88),vec3(.28,.50,.78),pow(smoothstep(0.,.62,z),.55)); c+=vec3(.40,.28,.12)*pow(s,8.)*.55+vec3(1.,.9,.68)*pow(s,900.)*2.;
   c=mix(c,mix(vec3(.72,.74,.76),vec3(.52,.56,.61),smoothstep(0.,.5,z)),u_dull);
   vec3 e=mix(vec3(.72,.40,.26),vec3(.07,.10,.22),pow(smoothstep(0.,.42,z),.5)); e=mix(e,vec3(1.,.55,.28),pow(s,5.)*.5);
   vec2 sp=d.xy/(z+.35)*160.; e+=step(.9975,h2(floor(sp)))*smoothstep(.2,.6,z)*.8*(1.-u_cloud);
