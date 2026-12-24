@@ -59,8 +59,8 @@ vec3 grade(vec3 c){ c=pow(c,vec3(.86)); float gr=clamp((c.g-c.r)*6.,0.,1.); c=mi
 vec3 paint(float r){
   if(u_photo<.5) return mix(vec3(.95,.94,.92),vec3(.90,.89,.87),h1(r*7.));
   float k=floor(fract(r*7.13)*14.);
-  return k<2.?vec3(.82,.78,.69):k<4.?vec3(.86,.85,.81):k<6.?vec3(.66,.64,.60):k<7.?vec3(.57,.55,.52):k<8.?vec3(.83,.74,.55):k<9.?vec3(.79,.67,.56):
-         k<10.?vec3(.69,.74,.66):k<11.?vec3(.67,.73,.78):k<12.?vec3(.79,.70,.67):k<13.?vec3(.78,.65,.44):vec3(.75,.72,.67);
+  return k<2.?vec3(.90,.84,.72):k<4.?vec3(.93,.90,.82):k<6.?vec3(.78,.70,.58):k<7.?vec3(.70,.62,.52):k<8.?vec3(.88,.76,.52):k<9.?vec3(.84,.64,.46):
+         k<10.?vec3(.72,.78,.62):k<11.?vec3(.70,.78,.84):k<12.?vec3(.86,.70,.64):k<13.?vec3(.82,.62,.38):vec3(.80,.74,.64);
 }
 float box(vec2 d, float px){ return smoothstep(px,-px,max(d.x,d.y)); }
 void main(){

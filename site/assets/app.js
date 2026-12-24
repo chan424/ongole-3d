@@ -3,9 +3,18 @@ import { Mover } from "./mover.js";
 import { townLayer } from "./town.js";
 import { theme } from "./theme.js";
 import { sun, weather, news, ago } from "./live.js";
+import { CampusWorld } from "./campus-world.js";
+import { airQuality, aqiBand, airBlobs, peopleBlobs, paintHeat, istHour, SITES } from "./heat.js";
 
 const $ = (id) => document.getElementById(id);
 const CAMPUS = [79.969, 15.5377];
+const CAMPUS_GATE = { x: 79.96907, y: 15.53635, bearing: 8, exact: true };
+const TIMES = {
+  morning: { night: 0, sun: [0.78, 0.22, 0.36], sky: ["#6aa4d8", "#f0d2b0", "#e4d8cc"] },
+  noon: { night: 0, sun: [-0.18, 0.2, 0.94], sky: ["#3f86cf", "#dbe9f2", "#dbe4e8"] },
+  golden: { night: 0.45, sun: [-0.82, 0.3, 0.2], sky: ["#3a4d78", "#e39a62", "#c9a48a"] },
+  night: { night: 1, sun: [-0.8, 0.18, 0.3], sky: ["#141d3a", "#d98452", "#4a4152"] },
+};
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const touch = matchMedia("(pointer: coarse)").matches;
 const url = (p) => new URL(p, document.baseURI).href;
@@ -18,6 +27,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const world = new World();
 let map, app, mover, town, landmarks = [], places = [], photos = [], mode = "map", card = null, night = false, tourRun = 0;
+let tod = "noon", region = "ongole", campusWorld = null, airOn = false, peopleOn = false, airNow = null, heatTimer = 0;
 
 // ------------------------------------------------------------------ loading
 function fail(message) {
@@ -61,7 +71,7 @@ async function boot() {
   await land;
   performance.mark("ready:data");
   ({ map, app } = e);
-  window.ongole3d = { map, world, get mover() { return mover; }, get town() { return town; } }; // handy in the console
+  if (location.hostname === "localhost" || location.hostname === "127.0.0.1") window.ongole3d = { map, world, get mover() { return mover; }, get town() { return town; }, heat: () => ({ airOn, peopleOn, region }) };
   landmarks = marks.features.map((f) => ({ ...f.properties, at: f.geometry.coordinates }));
   places = list;
   photos = shots;
@@ -104,6 +114,7 @@ async function boot() {
   drawMini();
   liveNow();
   map.on("move", moved);
+  map.on("move", drawHeat);
   measure();
   map.on("click", (ev) => mode === "map" && showCard({ name: streetAt(ev.lngLat.lng, ev.lngLat.lat) || "This spot", note: world.area(ev.lngLat.lng, ev.lngLat.lat), at: [ev.lngLat.lng, ev.lngLat.lat] }));
   addEventListener("wheel", zoomMap, { passive: false });
@@ -111,8 +122,8 @@ async function boot() {
     w.addEventListener("wheel", (ev) => ev.ctrlKey && ev.preventDefault(), { passive: false });
     for (const g of ["gesturestart", "gesturechange"]) w.addEventListener(g, (ev) => ev.preventDefault(), { passive: false });
     w.addEventListener("keydown", keydown);
-    w.addEventListener("keyup", (ev) => mover.keys.delete(ev.code));
-    w.addEventListener("blur", () => mover.keys.clear());
+    w.addEventListener("keyup", (ev) => (mover?.keys.delete(ev.code), campusWorld?.keys.delete(ev.code)));
+    w.addEventListener("blur", () => (mover?.keys.clear(), campusWorld?.keys.clear()));
   }
   moved();
   if (!map.loaded()) await Promise.race([new Promise((r) => map.once("idle", r)), sleep(2500)]);
@@ -129,13 +140,20 @@ async function boot() {
 
 // ------------------------------------------------------------ light and layers
 function sky() {
+  const t = TIMES[tod] ?? TIMES.noon;
   map.setSky(night
-    ? { "sky-color": "#141d3a", "horizon-color": "#d98452", "fog-color": "#4a4152", "sky-horizon-blend": 0.8, "horizon-fog-blend": 0.6, "fog-ground-blend": 0.9 }
-    : { "sky-color": "#3f86cf", "horizon-color": "#dbe9f2", "fog-color": "#dbe4e8", "sky-horizon-blend": 0.85, "horizon-fog-blend": 0.5, "fog-ground-blend": 0.92 });
+    ? { "sky-color": t.sky[0], "horizon-color": t.sky[1], "fog-color": t.sky[2], "sky-horizon-blend": 0.8, "horizon-fog-blend": 0.6, "fog-ground-blend": 0.9 }
+    : { "sky-color": t.sky[0], "horizon-color": t.sky[1], "fog-color": t.sky[2], "sky-horizon-blend": 0.85, "horizon-fog-blend": 0.5, "fog-ground-blend": 0.92 });
 }
 function light() {
   liveSky();
-  map.setLight(night ? { anchor: "map", position: [1.4, 265, 70], color: "#ffb27a", intensity: 0.3 } : { anchor: "map", position: [1.4, 215, 38], color: "#fff6e6", intensity: 0.2 });
+  const t = TIMES[tod] ?? TIMES.noon;
+  if (!live) {
+    night = t.night >= 0.9;
+    if (town) Object.assign(town, { night: t.night, sun: t.sun });
+    campusWorld?.setLight(t.night, t.sun);
+  }
+  map.setLight(night || t.night > 0.3 ? { anchor: "map", position: [1.4, 265, 70], color: "#ffb27a", intensity: 0.3 } : { anchor: "map", position: [1.4, 215, 38], color: "#fff6e6", intensity: 0.2 });
   sky();
   ground();
 }
@@ -392,6 +410,20 @@ function help(m) {
   helpTimer = setTimeout(() => ($("help").style.opacity = 0), 9000);
 }
 function ui(m) {
+  if (region !== "ongole" && campusWorld) {
+    mode = m === "walk" ? "walk" : "map";
+    document.body.dataset.mode = mode;
+    campusWorld.setMode(mode === "walk" ? "walk" : "orbit");
+    for (const b of document.querySelectorAll(".modes button")) b.setAttribute("aria-pressed", String(b.dataset.mode === mode));
+    $("pad").hidden = !(touch && mode === "walk");
+    $("nameplate").hidden = mode !== "walk";
+    $("ridebar").hidden = true;
+    $("lift").hidden = true;
+    if (mode === "walk") ($("street").textContent = campusWorld.meta.name), ($("area").textContent = campusWorld.meta.place);
+    help(mode === "walk" ? "walk" : "");
+    $("view").classList.remove("open");
+    return;
+  }
   mode = m;
   document.body.dataset.mode = m;
   const street = m === "walk" || m === "fly" || m === "ride";
@@ -410,6 +442,7 @@ function ui(m) {
 const stopTour = () => (tourRun++, mode === "tour" && ui("map"));
 
 async function go(m, at) {
+  if (region !== "ongole") return ui(m === "walk" ? "walk" : "map");
   tourRun++;
   const from = mode;
   map.stop();
@@ -421,7 +454,7 @@ async function go(m, at) {
     const c = map.getCenter();
     start = { x: c.lng, y: c.lat, bearing: map.getBearing() };
   }
-  if (m === "walk" && !(start.exact && !world.blocked(start.x, start.y, 1.7))) start = ontoRoad(start);
+  if (m === "walk" && region === "ongole" && !(start.exact && !world.blocked(start.x, start.y, 1.7))) start = ontoRoad(start);
   ui(m);
   if (m === "ride") rideButton("Pause");
   await blink(() => {
@@ -535,9 +568,10 @@ function liveSky() {
   const dusk = s ? Math.min(1, Math.max(0, (0.13 - s[2]) / 0.16)) : +night;
   const cloud = live && sky3?.cloud != null ? sky3.cloud / 100 : night ? 0.3 : 0.35;
   Object.assign(town, { night: dusk, sun: s && s[2] > 0.02 ? [s[0], s[1], Math.max(s[2], 0.3)] : null, cloud, dull: live && dusk < 0.9 ? Math.max(0, (cloud - 0.6) / 0.4) * 0.75 : 0 });
-  const b = document.querySelector('[data-act="evening"]');
-  b.setAttribute("aria-pressed", String(night));
-  b.disabled = live;
+  for (const b of document.querySelectorAll('[data-act="tod"]')) {
+    b.setAttribute("aria-pressed", String(!live && b.dataset.tod === tod));
+    b.disabled = live;
+  }
 }
 function openNow(on) {
   $("now").hidden = !on;
@@ -706,6 +740,15 @@ $("q").onkeydown = (e) => {
 const MOVE = /^(Key[WASDQE]|Arrow(Up|Down|Left|Right)|Space|Shift(Left|Right))$/;
 function keydown(e) {
   if (e.key === "Escape" && mode !== "map") return void go("map");
+  if (region !== "ongole" && campusWorld) {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.target.closest?.("input")) return;
+    if (!MOVE.test(e.code) && e.code !== "KeyA" && e.code !== "KeyD") return;
+    e.preventDefault();
+    campusWorld.keys.add(e.code);
+    $("help").style.opacity = 0;
+    return;
+  }
   if (e.ctrlKey || e.metaKey || e.altKey || !(mode === "walk" || mode === "fly" || mode === "ride")) return;
   if (e.target.closest?.("input")) return;
   if (e.code === "Space" && e.target.closest?.("button")) return;
@@ -738,12 +781,13 @@ const stick = (e) => {
   const r = pad.getBoundingClientRect();
   let x = (e.clientX - r.left - r.width / 2) / 45, y = (e.clientY - r.top - r.height / 2) / 45;
   const l = Math.max(1, Math.hypot(x, y));
-  mover.stick = [x / l, y / l];
+  if (campusWorld && region !== "ongole") campusWorld.stick = [x / l, y / l];
+  else if (mover) mover.stick = [x / l, y / l];
   pad.firstElementChild.style.transform = `translate(${(x / l) * 37}px,${(y / l) * 37}px)`;
 };
 pad.onpointerdown = (e) => (pad.setPointerCapture(e.pointerId), stick(e));
 pad.onpointermove = (e) => pad.hasPointerCapture(e.pointerId) && stick(e);
-pad.onpointerup = pad.onpointercancel = () => ((mover.stick = [0, 0]), (pad.firstElementChild.style.transform = ""));
+pad.onpointerup = pad.onpointercancel = () => ((mover && (mover.stick = [0, 0]), campusWorld && (campusWorld.stick = [0, 0]), (pad.firstElementChild.style.transform = "")));
 for (const b of document.querySelectorAll("[data-lift]")) {
   b.onpointerdown = () => (mover.lift = +b.dataset.lift);
   b.onpointerup = b.onpointerleave = b.onpointercancel = () => (mover.lift = 0);
@@ -758,12 +802,29 @@ const toggle = (b) => {
   return on;
 };
 const ACT = {
-  evening: (b) => ((night = toggle(b)), light()),
+  tod: (b) => {
+    tod = b.dataset.tod;
+    live = false;
+    document.querySelector('[data-act="live"]')?.setAttribute("aria-pressed", "false");
+    light();
+    paintLegend();
+  },
+  air: async (b) => {
+    airOn = toggle(b);
+    if (airOn) airNow = await airQuality(region);
+    drawHeat();
+    paintLegend();
+  },
+  people: (b) => {
+    peopleOn = toggle(b);
+    drawHeat();
+    paintLegend();
+  },
   satellite: (b) => ((photo = toggle(b)), ground()),
   signs: (b) => (($("signs").hidden = !toggle(b)), placeSigns()),
   live: (b) => {
     live = toggle(b);
-    if (!live) night = false;
+    if (!live) tod = "noon", night = false;
     light();
   },
   menu: (b) => b.setAttribute("aria-expanded", String($("view").classList.toggle("open"))),
@@ -825,4 +886,148 @@ addEventListener("pagehide", (e) => {
   world.walls.clear();
   $("map").remove();
 });
-addEventListener("resize", () => map && (measure(), rest(), moved()));
+addEventListener("resize", () => map && (measure(), rest(), moved(), drawHeat()));
+
+function heatCanvas() {
+  const c = $("heat");
+  const dpr = Math.min(devicePixelRatio || 1, 2);
+  const w = Math.floor(innerWidth * dpr), h = Math.floor(innerHeight * dpr);
+  if (c.width !== w || c.height !== h) (c.width = w), (c.height = h);
+  const ctx = c.getContext("2d");
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return ctx;
+}
+function projectOngole(blob) {
+  if (!map || !blob.at) return null;
+  const p = map.project(blob.at);
+  const metres = (blob.r ?? 0.004) * 111000;
+  const east = map.project([blob.at[0] + metres / (111320 * Math.cos((blob.at[1] * Math.PI) / 180)), blob.at[1]]);
+  const north = map.project([blob.at[0], blob.at[1] + metres / 110650]);
+  return { x: p.x, y: p.y, rx: Math.hypot(east.x - p.x, east.y - p.y), ry: Math.hypot(north.x - p.x, north.y - p.y) };
+}
+function projectCampus(blob) {
+  if (!campusWorld || !blob.xy) return null;
+  const p = campusWorld.project(blob.xy[0], blob.xy[1], 0.5);
+  if (!p) return null;
+  const r = blob.r ?? 28;
+  const east = campusWorld.project(blob.xy[0] + r, blob.xy[1], 0.5);
+  const north = campusWorld.project(blob.xy[0], blob.xy[1] + r, 0.5);
+  return {
+    x: p.x,
+    y: p.y,
+    rx: east ? Math.hypot(east.x - p.x, east.y - p.y) : 28,
+    ry: north ? Math.hypot(north.x - p.x, north.y - p.y) : 22,
+  };
+}
+function drawHeat() {
+  const on = airOn || peopleOn;
+  $("heat").hidden = !on;
+  $("legend").hidden = !on;
+  if (!on) return;
+  const ctx = heatCanvas();
+  ctx.clearRect(0, 0, innerWidth, innerHeight);
+  const project = region === "ongole" ? projectOngole : projectCampus;
+  if (airOn && airNow) paintHeat(ctx, airBlobs(region, airNow), project, "air", false);
+  if (peopleOn) paintHeat(ctx, peopleBlobs(region, istHour()), project, "people", false);
+}
+function paintLegend() {
+  if (!airOn && !peopleOn) return void ($("legend").hidden = true);
+  $("legend").hidden = false;
+  const site = SITES[region];
+  if (airOn && airNow) {
+    const band = aqiBand(airNow.aqi ?? 0);
+    $("leg-title").textContent = `${site.name}: ${band[1]}`;
+    $("leg-title").style.color = band[2];
+    $("leg-body").textContent = `Indian AQI ${Math.round(airNow.aqi ?? 0)} · US AQI ${Math.round(airNow.us ?? 0)} · PM2.5 ${airNow.pm25?.toFixed(1) ?? "–"} · PM10 ${airNow.pm10?.toFixed(1) ?? "–"} · NO2 ${airNow.no2?.toFixed(1) ?? "–"} · O3 ${airNow.o3?.toFixed(1) ?? "–"}`;
+    const src = airNow.live ? "Live Open-Meteo" : airNow.cached ? "Cached / estimated — live fetch failed" : "Cached / estimated — live fetch failed";
+    $("leg-note").textContent = `${src} · ${new Date(airNow.at).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata" })} IST${peopleOn ? ` · ${site.people}` : ""}`;
+  } else {
+    $("leg-title").style.color = "";
+    $("leg-title").textContent = `${site.name} population`;
+    $("leg-body").textContent = site.people;
+    $("leg-note").textContent = `Density follows IST ${String(istHour()).padStart(2, "0")}:00 — academic blocks by day, hostels at night, sports late afternoon.`;
+  }
+  $("leg-scale")?.setAttribute("data-kind", airOn ? "air" : "people");
+}
+async function refreshAir() {
+  if (!airOn) return;
+  airNow = await airQuality(region);
+  drawHeat();
+  paintLegend();
+}
+
+function showOngole(on) {
+  $("map").hidden = !on;
+  $("campus").hidden = on;
+  $("stone").hidden = !on;
+  document.querySelector('[data-act="satellite"]').hidden = !on;
+  document.querySelector('[data-act="streetview"]').hidden = !on;
+  for (const b of $("fly").querySelectorAll("button")) b.hidden = !on && b.dataset.fly !== "walk-campus";
+  $("fly").querySelector('[data-fly="walk-campus"]').hidden = false;
+  $("fly").querySelector('[data-fly="walk-campus"]').textContent = on ? "Walk RGUKT Campus" : "Walk this campus";
+}
+
+function clearHeat() {
+  airOn = peopleOn = false;
+  airNow = null;
+  document.querySelector('[data-act="air"]')?.setAttribute("aria-pressed", "false");
+  document.querySelector('[data-act="people"]')?.setAttribute("aria-pressed", "false");
+  $("heat").hidden = true;
+  $("legend").hidden = true;
+}
+
+async function setRegion(id) {
+  region = id;
+  document.body.dataset.region = id;
+  for (const b of $("switch").children) b.setAttribute("aria-pressed", String(b.dataset.region === id));
+  clearHeat();
+  if (id === "ongole") {
+    campusWorld?.stop();
+    showOngole(true);
+    ui("map");
+    flyTo({ center: [80.045, 15.505], zoom: 14.6, pitch: 50, bearing: -20 });
+  } else {
+    if (mode !== "map") await leaveStreet(mode, null);
+    showOngole(false);
+    campusWorld ??= new CampusWorld($("campus"));
+    campusWorld.load(id);
+    campusWorld.setLight((TIMES[tod] ?? TIMES.noon).night, (TIMES[tod] ?? TIMES.noon).sun);
+    campusWorld.onmove = drawHeat;
+    ui("map");
+    $("help").hidden = false;
+    $("help").textContent = "Drag to orbit. Scroll to zoom. Walk uses W A S D.";
+  }
+  drawHeat();
+  paintLegend();
+}
+
+async function flyPlace(id) {
+  if (id === "walk-campus") {
+    if (region !== "ongole") {
+      campusWorld?.setMode("walk");
+      ui("walk");
+      $("pad").hidden = !touch;
+      return;
+    }
+    return go("walk", CAMPUS_GATE);
+  }
+  if (region !== "ongole") return;
+  const mark = landmarks.find((l) => l.id === id);
+  if (mark) visit(mark);
+}
+
+$("switch").onclick = (e) => {
+  const b = e.target.closest("[data-region]");
+  if (b) setRegion(b.dataset.region);
+};
+$("fly").onclick = (e) => {
+  const b = e.target.closest("[data-fly]");
+  if (b) flyPlace(b.dataset.fly);
+};
+$("campus").addEventListener("contextmenu", (e) => e.preventDefault());
+
+setInterval(() => {
+  if (peopleOn) drawHeat(), paintLegend();
+  else if (airOn) drawHeat();
+}, 1000);
+setInterval(() => refreshAir(), 12 * 60e3);

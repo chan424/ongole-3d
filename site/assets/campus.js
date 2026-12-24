@@ -516,6 +516,12 @@ function grounds(g, near) {
 }
 function entrance(g, near) {
   gate(g, near), hall(g, near), statue(g);
+  // Name board over the entrance, readable from the road and from the lawn.
+  g.at(...plan(943, 318), 0, 0.12);
+  g.box(-11.5, 11.5, -0.18, 0.18, 5.4, 7.15, [0.12, 0.28, 0.2], MAT.plaster);
+  g.box(-11.7, 11.7, -0.22, 0.22, 5.25, 5.45, GOLD, MAT.metal, "");
+  g.box(-11.7, 11.7, -0.22, 0.22, 7.1, 7.28, GOLD, MAT.metal, "");
+  g.at();
   for (const [a, b] of [[[925, 370], [920.5, 335]], [[920.5, 335], [915, 299]], [[963, 372], [984, 335]], [[984, 335], [1001, 301]]]) blueWall(g, a, b, near);
 }
 
