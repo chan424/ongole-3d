@@ -806,6 +806,7 @@ function search(q) {
   );
   box.hidden = false;
   $("q").setAttribute("aria-expanded", "true");
+  document.body.classList.add("search-open");
   mark();
 }
 function mark() {
@@ -815,6 +816,7 @@ function mark() {
 function closeSearch() {
   $("results").hidden = true;
   $("q").setAttribute("aria-expanded", "false");
+  document.body.classList.remove("search-open");
 }
 function choose(i) {
   const p = hits[i];
