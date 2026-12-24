@@ -12,17 +12,19 @@
 <link rel="stylesheet" href="assets/app.css">
 <script type="module" src="assets/app.js"></script>
 </head>
-<body data-mode="map">
+<body data-mode="map" data-region="ongole">
 <iframe id="map" title="3D map of Ongole" allow="fullscreen"></iframe>
+<canvas id="campus" hidden></canvas>
+<canvas id="heat" hidden></canvas>
 <div id="look" aria-hidden="true"></div>
 <div id="signs"></div>
 <div id="fade"></div>
 
 <header class="board" id="board">
-  <h1><span lang="te">ఒంగోలు</span> <span>Ongole</span></h1>
+  <h1><span lang="te" id="place-te">ఒంగోలు</span> <span id="place-en">Ongole</span></h1>
   <div class="search">
-    <label class="sr" for="q">Search places in Ongole</label>
-    <input id="q" type="search" placeholder="Search hospitals, colleges, areas" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="results" aria-autocomplete="list">
+    <label class="sr" for="q">Search campuses, buildings and places</label>
+    <input id="q" type="search" placeholder="Search campuses, buildings, places" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="results" aria-autocomplete="list">
     <ul id="results" role="listbox" aria-label="Search results" hidden></ul>
   </div>
   <button class="now" data-act="now" id="nowbar" aria-expanded="false" aria-controls="now"><b id="nowtext">Now in Ongole</b><span id="nowmore">Weather, news and places</span></button>
@@ -32,13 +34,42 @@
 
 <div class="view" id="view">
   <button class="more" data-act="menu" aria-expanded="false">View options</button>
-  <button data-act="evening" aria-pressed="false">Evening</button>
+  <button data-act="tod" data-tod="morning" aria-pressed="false">Morning</button>
+  <button data-act="tod" data-tod="noon" aria-pressed="true">Noon</button>
+  <button data-act="tod" data-tod="golden" aria-pressed="false">Golden hour</button>
+  <button data-act="tod" data-tod="night" aria-pressed="false">Night</button>
   <button data-act="satellite" aria-pressed="true">Satellite</button>
   <button data-act="signs" aria-pressed="true">Signs</button>
   <button data-act="live" aria-pressed="false" title="Match the light and clouds to Ongole right now">Live sky</button>
+  <button data-act="air" aria-pressed="false">Pollution heatmap</button>
+  <button data-act="people" aria-pressed="false">Population heatmap</button>
   <button data-act="streetview" title="Opens Google Street View at this spot in a new tab">Street View ↗</button>
   <button data-act="share">Copy link</button>
 </div>
+
+<nav class="switch" id="switch" aria-label="Campus and region">
+  <button data-region="ongole" aria-pressed="true">Ongole &amp; SSN</button>
+  <button data-region="rkv" aria-pressed="false">RK Valley</button>
+  <button data-region="nuzvid" aria-pressed="false">Nuzvid</button>
+  <button data-region="sklm" aria-pressed="false">Srikakulam</button>
+</nav>
+
+<nav class="fly" id="fly" aria-label="Fly to a place">
+  <button data-fly="campus">RGUKT Ongole</button>
+  <button data-fly="walk-campus">Walk RGUKT Campus</button>
+  <button data-fly="station">Station</button>
+  <button data-fly="church">Church</button>
+  <button data-fly="bus">Bus Stand</button>
+  <button data-fly="collector">Collectorate</button>
+  <button data-fly="tank">Tank</button>
+</nav>
+
+<aside class="legend" id="legend" hidden>
+  <strong id="leg-title">Heatmap</strong>
+  <i class="scale" id="leg-scale" data-kind="air" aria-hidden="true"></i>
+  <p id="leg-body"></p>
+  <p id="leg-note"></p>
+</aside>
 
 <div class="compass" id="compass">
   <button data-act="in" aria-label="Zoom in">+</button>
@@ -87,6 +118,7 @@
 <nav class="modes" aria-label="Ways to explore">
   <button data-mode="map" aria-pressed="true">Map</button>
   <button data-mode="walk" aria-pressed="false">Walk</button>
+  <button data-mode="orbit" aria-pressed="false">Orbit</button>
   <button data-mode="fly" aria-pressed="false">Fly</button>
   <button data-mode="ride" aria-pressed="false">Ride to RGUKT</button>
   <button data-mode="tour" aria-pressed="false">Tour</button>

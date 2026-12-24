@@ -136,5 +136,34 @@ if not (DIST / "data" / "news.json").is_file():
     (DIST / "data" / "news.json").write_text('{"at":"2026-01-01T00:00Z","items":[]}', encoding="utf-8")
 
 (DIST / ".nojekyll").touch()
+
+def harden():
+    """Ship a minified production bundle: no source maps, no comments, no debug globals."""
+    assets = DIST / "assets"
+    entry = assets / "app.js"
+    cmd = ["esbuild", str(entry), "--bundle", "--minify", "--format=esm", "--legal-comments=none",
+           "--drop:console", "--drop:debugger", "--allow-overwrite", f"--outfile={entry}"]
+    try:
+        subprocess.run(cmd, check=True)
+    except FileNotFoundError:
+        subprocess.run(["npx", "--yes", "esbuild", *cmd[1:]], check=True)
+    keep = {"app.js", "app.css", "about.css", "icon.svg", "materials.webp", "OFL.txt",
+            "anek-telugu-latin.woff2", "anek-telugu-telugu.woff2"}
+    for path in assets.iterdir():
+        if path.suffix in {".js", ".map"} and path.name not in keep:
+            path.unlink()
+        if path.suffix == ".map":
+            path.unlink()
+    plugin = app / "plugins" / "ongole-explorer"
+    for js in plugin.rglob("*.js"):
+        try:
+            subprocess.run(["esbuild", str(js), "--minify", "--legal-comments=none", "--drop:console", "--allow-overwrite", f"--outfile={js}"], check=True)
+        except FileNotFoundError:
+            subprocess.run(["npx", "--yes", "esbuild", str(js), "--minify", "--legal-comments=none", "--drop:console", "--allow-overwrite", f"--outfile={js}"], check=True)
+    leftover = list(DIST.rglob("*.map"))
+    if leftover:
+        raise SystemExit(f"source maps must not ship: {leftover}")
+
+harden()
 files = [f for f in DIST.rglob("*") if f.is_file()]
 print(f"dist/: {len(files)} files, {sum(f.stat().st_size for f in files) / 1e6:.0f} MB for {base}")

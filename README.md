@@ -5,6 +5,8 @@ or ride 11 km from the railway station to the SSN / RGUKT campus.
 
 **Open the map: https://chan424.github.io/ongole-3d/**
 
+The same page also opens the other three RGUKT campuses — RK Valley, Nuzvid and Srikakulam — from the campus switcher or the search box. Search finds each campus, its aliases such as IIIT Nuzvid or SSN, and landmarks such as the Main Gate, Academic Blocks, Central Library, Auditorium, hostels and Sports Ground. Each campus can be orbited from the air or walked at street level.
+
 ![Ongole from above, with buildings in 3D and bilingual road signs](docs/map.jpg)
 
 It runs on phones and computers, with nothing to install and no sign-in.
@@ -20,7 +22,8 @@ The map engine is [GeoLibre](https://github.com/opengeos/GeoLibre) 3.15.0.
 | **Ride to RGUKT** | Pause, change speed or slide along the route | Same |
 | **Tour** | Visits nine landmarks, ending at the campus | Same |
 
-Search finds about 1,200 places. *Evening*, *Satellite* and *Signs* change the view.
+Search finds about 1,200 places, plus all four RGUKT campuses and their main buildings. *Morning*, *Noon*, *Golden hour*, *Night*, *Satellite* and *Signs* change the view.
+*Pollution heatmap* and *Population heatmap* stay off until you turn them on. Pollution uses live Open-Meteo air quality; population follows the IST clock.
 *Live sky* matches the light and clouds to Ongole right now. *Street View* opens Google Street View at your spot in a new tab, where Google has pictures.
 **Now in Ongole** shows the current weather and air quality, recent local headlines, and food, shops, temples, hospitals and hotels near you.
 Camera markers and some place cards show real photographs.
