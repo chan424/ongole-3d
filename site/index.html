@@ -172,14 +172,47 @@
   <p id="leg-note"></p>
 </aside>
 
+<aside class="card traffic-explorer" id="traffic-explorer" hidden aria-label="Traffic and Campus Commute">
+  <button class="x" data-act="close-traffic-explorer" aria-label="Close traffic explorer">×</button>
+  <p class="te">Andhra Pradesh · 4 RGUKT campuses</p>
+  <h2>Traffic &amp; Campus Commute</h2>
+  <p class="feeds" id="t-clock">IST traffic model</p>
+  <p class="feeds" id="t-count"></p>
+  <div class="v-chips" id="t-filters" role="group" aria-label="Corridor filter"></div>
+  <ul id="t-list"></ul>
+  <div class="v-legend traffic-keys" aria-hidden="true">
+    <span><i data-st="smooth"></i> Smooth</span>
+    <span><i data-st="moderate"></i> Moderate</span>
+    <span><i data-st="heavy"></i> Heavy</span>
+    <span><i data-st="congested"></i> Congested</span>
+  </div>
+  <p class="fine" id="traffic-note"></p>
+</aside>
+<button type="button" class="explorer-reopen traffic-reopen" id="traffic-reopen" data-act="open-traffic-explorer" hidden>Traffic &amp; Commute</button>
+
 <aside class="legend traffic-legend" id="traffic-legend" hidden>
   <strong>Live Traffic</strong>
   <p><i data-st="smooth"></i> Smooth</p>
   <p><i data-st="moderate"></i> Moderate</p>
   <p><i data-st="heavy"></i> Heavy</p>
   <p><i data-st="congested"></i> Congested</p>
-  <p class="fine" id="traffic-note"></p>
+  <p class="fine" id="traffic-legend-note"></p>
 </aside>
+
+<aside class="card pothole-explorer" id="pothole-explorer" hidden aria-label="Town Potholes Explorer">
+  <button class="x" data-act="close-pothole-explorer" aria-label="Close potholes explorer">×</button>
+  <p class="te">Andhra Pradesh · road conditions</p>
+  <h2>Town Potholes</h2>
+  <p class="feeds" id="p-count"></p>
+  <div class="v-chips" id="p-sevs" role="group" aria-label="Severity filter"></div>
+  <label class="v-district" for="p-town">Town
+    <select id="p-town" aria-label="Filter by town"></select>
+  </label>
+  <ul id="p-list"></ul>
+  <div class="row p-clear-row"><button type="button" data-act="clear-reports" id="p-clear" hidden>Clear all reports</button></div>
+  <p class="fine">Blue ring marks a report saved on this device. Mapped spots are reference notes, not a municipal survey.</p>
+</aside>
+<button type="button" class="explorer-reopen pothole-reopen" id="pothole-reopen" data-act="open-pothole-explorer" hidden>Town Potholes</button>
 
 <aside class="legend pothole-legend" id="pothole-legend" hidden>
   <strong>Town Potholes</strong>
@@ -191,7 +224,7 @@
 </aside>
 
 <button type="button" class="report-pothole" id="report-pothole" data-act="report-pothole" hidden aria-pressed="false">Report Pothole</button>
-<p class="report-help" id="report-help" hidden>Tap the map to drop a pin. Drag still moves the map. Esc cancels.</p>
+<p class="report-help" id="report-help" hidden>Tap the map to drop a pin. Drag still moves the map. <button type="button" data-act="cancel-report">Cancel</button></p>
 
 <aside class="card road-card" id="roadcard" hidden aria-live="polite">
   <button class="x" data-act="close-road" aria-label="Close">×</button>
@@ -209,15 +242,17 @@
   <button class="x" data-act="cancel-report" aria-label="Close">×</button>
   <p class="te">This device only</p>
   <h2>Report Pothole</h2>
-  <p>Choose a severity and an optional road or landmark note. The pin stays in this browser.</p>
+  <p>Choose a severity and optional road or landmark label and note. The pin stays in this browser.</p>
   <div class="sev-picks" id="sev-picks" role="group" aria-label="Severity">
     <button type="button" data-sev="Minor" aria-pressed="false">Minor</button>
     <button type="button" data-sev="Moderate" aria-pressed="true">Moderate</button>
     <button type="button" data-sev="Severe" aria-pressed="false">Severe</button>
     <button type="button" data-sev="Critical" aria-pressed="false">Critical</button>
   </div>
-  <label class="sr" for="report-note">Road or landmark note</label>
-  <input id="report-note" type="text" maxlength="140" placeholder="Road or landmark (optional)" autocomplete="off">
+  <label class="sr" for="report-road">Road or landmark</label>
+  <input id="report-road" type="text" maxlength="140" placeholder="Road or landmark (optional)" autocomplete="off">
+  <label class="sr" for="report-note">Note</label>
+  <input id="report-note" type="text" maxlength="140" placeholder="Note (optional)" autocomplete="off">
   <div class="row"><button data-act="cancel-report">Cancel</button><button class="go" data-act="save-report">Save pin</button></div>
 </aside>
 
