@@ -8,7 +8,7 @@ import { CAMPUSES, allCampusMarks, campusMarks } from "./campuses.js";
 import { TIRUPATI, tirupatiMarks } from "./tirupati.js";
 import { airQuality, aqiBand, airBlobs, peopleBlobs, paintHeat, istHour, SITES } from "./heat.js";
 import { loadStreetView, createStreetView, streetViewPlaces } from "./streetview.js";
-import { liveDisasters, paintDisasters, bannerText, topAlert, alertSignature, hitDisaster, stationStatus, stationAlerts, AP_VIEW, AP_BOUNDS, BASINS, CAMPUSES } from "./disasters.js";
+import { liveDisasters, paintDisasters, bannerText, topAlert, alertSignature, hitDisaster, stationStatus, stationAlerts, AP_VIEW, AP_BOUNDS, BASINS, CAMPUS_WX } from "./disasters.js";
 import { apSearchPlaces, formatPop } from "./ap-places.js";
 import { paintVillages, hitVillage } from "./villages.js";
 import { liveCorridors, paintTraffic, hitCorridor, trafficNote } from "./traffic.js";
@@ -1370,7 +1370,7 @@ function paintCampusStrip() {
   const box = $("a-campus");
   const points = alertNow?.points ?? [];
   box.replaceChildren(
-    ...CAMPUSES.map((c) => {
+    ...CAMPUS_WX.map((c) => {
       const p = points.find((x) => x.id === c.id) ?? c;
       const st = p.failed ? "failed" : stationStatus(p, alertNow?.alerts);
       const b = document.createElement("button");
@@ -1478,7 +1478,7 @@ function paintBanner() {
   $("alertcount").textContent = n > 1 ? `${n} alerts` : "1 alert";
 }
 async function flyDisasterStation(id) {
-  const p = (alertNow?.points ?? []).find((x) => x.id === id) ?? CAMPUSES.find((x) => x.id === id);
+  const p = (alertNow?.points ?? []).find((x) => x.id === id) ?? CAMPUS_WX.find((x) => x.id === id);
   if (!p?.at || !map) return;
   alertPick = { type: "station", station: p, at: p.at, id: p.id };
   alertCard = true;

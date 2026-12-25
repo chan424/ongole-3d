@@ -23,9 +23,9 @@ export const POINTS = [
   { id: "paderu", name: "Paderu / Araku Agency", short: "Paderu Agency", at: [82.6646, 18.0833], coast: false },
 ];
 
-export const CAMPUSES = POINTS.filter((p) => p.campus);
+export const CAMPUS_WX = POINTS.filter((p) => p.campus);
 
-export const AP_VIEW = { center: [80.7, 16.2], zoom: 6.55, pitch: 28, bearing: 0, elevation: 0 };
+export const AP_VIEW = { center: [80.45, 16.22], zoom: 6.38, pitch: 28, bearing: 0, elevation: 0 };
 export const AP_BOUNDS = [76.7, 12.4, 84.9, 19.3];
 
 /** Coastal watch corridor along Andhra Pradesh — a baseline risk zone. */
@@ -333,15 +333,27 @@ export function paintDisasters(ctx, map, data, selectedId) {
   ctx.globalAlpha = 0.92;
   projectLine(ctx, map, COAST, "rgba(36, 92, 168, 0.55)", 18);
   projectLine(ctx, map, COAST, "rgba(245, 184, 28, 0.95)", 3);
-  const coastAt = map.project(COAST[4]);
-  drawLabel(ctx, "Bay of Bengal Coastal Cyclone Watch", coastAt.x + 10, coastAt.y - 12, "#245ca8", 12);
+  const taken = [];
+  const placeLabel = (text, x, y, fill, size) => {
+    ctx.font = `600 ${size}px "Anek Telugu", sans-serif`;
+    const tw = ctx.measureText(text).width;
+    const box = { x, y: y - size, w: tw, h: size + 4 };
+    if (taken.some((t) => box.x < t.x + t.w + 4 && box.x + box.w + 4 > t.x && box.y < t.y + t.h + 2 && box.y + box.h + 2 > t.y)) return;
+    if (box.x < 4 || box.y < 4 || box.x + box.w > w - 4 || box.y + box.h > h - 4) return;
+    taken.push(box);
+    drawLabel(ctx, text, x, y, fill, size);
+  };
+  const coastAt = map.project([82.55, 16.55]);
+  placeLabel("Bay of Bengal Coastal Cyclone Watch", coastAt.x + 8, coastAt.y, "#245ca8", 12);
   for (const b of BASINS) {
     const { p } = blob(ctx, map, b.at, b.r * 111000, b.color);
     ring(ctx, p.x, p.y, Math.max(16, b.r * 18), "rgba(36, 92, 168, 0.55)", 1.4);
-    drawLabel(ctx, `${b.name} · baseline`, p.x + 8, p.y - 8, "#245ca8", 11);
+    placeLabel(`${b.name} · baseline`, p.x + 10, p.y + 16, "#245ca8", 11);
   }
   const alerts = data?.alerts ?? [];
-  for (const p of data?.points ?? []) {
+  const zoom = map.getZoom();
+  const ordered = [...(data?.points ?? [])].sort((a, b) => Number(b.campus) - Number(a.campus));
+  for (const p of ordered) {
     const at = map.project(p.at);
     if (at.x < -30 || at.y < -30 || at.x > w + 30 || at.y > h + 30) continue;
     const status = p.failed ? "failed" : stationStatus(p, alerts);
@@ -354,9 +366,8 @@ export function paintDisasters(ctx, map, data, selectedId) {
     ctx.strokeStyle = "#fff";
     ctx.lineWidth = selected ? 2.2 : 1.5;
     ctx.stroke();
-    const zoom = map.getZoom();
-    if (p.campus || selected || zoom >= 6.35) {
-      drawLabel(ctx, p.short ?? p.name, at.x + 9, at.y + 4, status === "clear" || status === "failed" ? "#1d2422" : SEV[status], p.campus ? 12 : 11);
+    if (p.campus || selected || zoom >= 7.15) {
+      placeLabel(p.short ?? p.name, at.x + 9, at.y + 4, status === "clear" || status === "failed" ? "#1d2422" : SEV[status], p.campus ? 12 : 11);
     }
   }
   for (const a of alerts) {
