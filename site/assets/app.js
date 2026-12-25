@@ -8,7 +8,7 @@ import { CAMPUSES, allCampusMarks, campusMarks } from "./campuses.js";
 import { TIRUPATI, tirupatiMarks } from "./tirupati.js";
 import { airQuality, aqiBand, airBlobs, peopleBlobs, paintHeat, istHour, SITES } from "./heat.js";
 import { loadStreetView, createStreetView, streetViewPlaces } from "./streetview.js";
-import { liveDisasters, paintDisasters, bannerText, AP_VIEW, AP_BOUNDS, BASINS } from "./disasters.js";
+import { liveDisasters, paintDisasters, bannerText, topAlert, alertSignature, hitDisaster, stationStatus, stationAlerts, AP_VIEW, AP_BOUNDS, BASINS, CAMPUS_WX } from "./disasters.js";
 import { apSearchPlaces, formatPop } from "./ap-places.js";
 import { paintVillages, hitVillage } from "./villages.js";
 import { liveCorridors, paintTraffic, hitCorridor, trafficNote } from "./traffic.js";
@@ -38,7 +38,7 @@ const world = new World();
 let map, app, mover, town, landmarks = [], places = [], photos = [], mode = "map", card = null, night = false, tourRun = 0;
 let tod = "noon", region = "ongole", outpost = null, walker = null, airOn = false, peopleOn = false, airNow = null, heatTimer = 0;
 let sv = null, svPlaces = [];
-let alertsOn = false, alertNow = null, alertDismissed = false, alertCard = false;
+let alertsOn = false, alertNow = null, alertDismissed = false, alertCard = false, alertPick = null, alertDismissedSig = "";
 let villagesOn = false, village = null, apAway = false;
 let trafficOn = false, potholesOn = false, trafficNow = [], roadPick = null;
 let reportMode = false, pendingPin = null, reportSeverity = "Moderate";
@@ -173,6 +173,12 @@ async function boot() {
     if (villagesOn) {
       const hit = hitVillage(map, ev.lngLat);
       if (hit) return visitAp(hit);
+    }
+    if (alertsOn) {
+      const hit = hitDisaster(map, ev.lngLat, alertNow);
+      if (hit) return inspectDisaster(hit);
+      showCard(null);
+      return;
     }
     if (region === "ongole" && !apAway) {
       const i = sv?.hit(ev);
@@ -1067,12 +1073,25 @@ const ACT = {
   },
   "dismiss-alert": () => {
     alertDismissed = true;
+    alertDismissedSig = alertSignature(alertNow);
     $("alertbar").hidden = true;
+  },
+  "open-alert": async () => {
+    if (!alertsOn) await setAlerts(true);
+    else {
+      alertCard = true;
+      paintAlertCard();
+    }
+    const top = topAlert(alertNow);
+    if (top?.at) flyTo({ center: top.at, zoom: 8.1, pitch: 36, bearing: 0 });
   },
   "close-alert": () => {
     alertCard = false;
+    alertPick = null;
     $("alertcard").hidden = true;
   },
+  "fly-station": (b) => flyDisasterStation(b.dataset.id),
+  "fly-alert": (b) => flyDisasterAlert(+b.dataset.idx),
   satellite: (b) => ((photo = toggle(b)), ground()),
   signs: (b) => (($("signs").hidden = !toggle(b)), placeSigns()),
   live: (b) => {
@@ -1338,19 +1357,90 @@ $("campus").addEventListener("contextmenu", (e) => e.preventDefault());
 function drawAlerts() {
   $("alerts").hidden = !alertsOn;
   if (!alertsOn || !map) return;
-  paintDisasters(heatCanvas("alerts"), map, alertNow);
+  paintDisasters(heatCanvas("alerts"), map, alertNow, alertPick?.id);
+}
+function feedStatus() {
+  if (!alertNow) return "Checking live feeds";
+  if (alertNow.failed) return "Live feeds did not answer. No emergency is invented.";
+  const bit = (ok, name) => `${name} ${ok ? "live" : "unavailable"}`;
+  const when = new Date(alertNow.at).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata" });
+  return `${bit(alertNow.weatherLive, "Open-Meteo")} · ${bit(alertNow.quakeLive, "USGS")} · ${bit(alertNow.gdacsLive, "GDACS")} · ${when} IST`;
+}
+function paintCampusStrip() {
+  const box = $("a-campus");
+  const points = alertNow?.points ?? [];
+  box.replaceChildren(
+    ...CAMPUS_WX.map((c) => {
+      const p = points.find((x) => x.id === c.id) ?? c;
+      const st = p.failed ? "failed" : stationStatus(p, alertNow?.alerts);
+      const b = document.createElement("button");
+      b.type = "button";
+      b.dataset.act = "fly-station";
+      b.dataset.id = c.id;
+      b.dataset.st = st === "failed" ? "clear" : st;
+      const name = document.createElement("b");
+      name.textContent = c.short ?? c.name;
+      const line = document.createElement("span");
+      const temp = p.temp == null ? "—" : `${Math.round(p.temp)}°C`;
+      const wind = `${Math.round(p.wind ?? 0)}/${Math.round(p.gust ?? 0)} km/h`;
+      const rain = `${(p.rain ?? 0).toFixed(1)} mm`;
+      line.textContent = `${temp} · ${wind} · ${rain} · ${st === "failed" ? "No reading" : st[0].toUpperCase() + st.slice(1)}`;
+      b.append(name, line);
+      return b;
+    }),
+  );
+}
+function paintInspect() {
+  const box = $("a-inspect");
+  if (!alertPick) {
+    box.hidden = true;
+    box.replaceChildren();
+    return;
+  }
+  box.hidden = false;
+  const bits = [];
+  const title = document.createElement("b");
+  const note = document.createElement("p");
+  const go = document.createElement("button");
+  go.type = "button";
+  go.className = "flyto";
+  if (alertPick.type === "station") {
+    const p = alertPick.station;
+    const st = p.failed ? "No reading" : stationStatus(p, alertNow?.alerts);
+    title.textContent = p.name;
+    note.textContent = p.failed
+      ? "This station did not return a live reading."
+      : `${p.temp == null ? "—" : Math.round(p.temp) + "°C"} · wind ${Math.round(p.wind ?? 0)} km/h, gusts ${Math.round(p.gust ?? 0)} km/h · rain ${Number(p.rain ?? 0).toFixed(1)} mm · 24 h peak gusts ${Math.round(p.peakGust ?? p.gust ?? 0)} km/h · ${st[0].toUpperCase() + st.slice(1)}`;
+    go.dataset.act = "fly-station";
+    go.dataset.id = p.id;
+    go.textContent = "Fly to station";
+    const extra = stationAlerts(p, alertNow?.alerts);
+    if (extra.length) note.textContent += ` · ${extra.map((a) => a.title).join("; ")}`;
+  } else {
+    const a = alertPick.alert;
+    title.textContent = a.title;
+    note.textContent = `${a.severity} · ${a.detail}`;
+    go.dataset.act = "fly-alert";
+    go.dataset.idx = String((alertNow?.alerts ?? []).indexOf(a));
+    go.textContent = "Fly to alert";
+  }
+  bits.push(title, note, go);
+  box.replaceChildren(...bits);
 }
 function paintAlertCard() {
   $("alertcard").hidden = !alertCard;
   if (!alertCard) return;
   const live = alertNow?.alerts ?? [];
-  $("a-title").textContent = live.length ? "Active live alerts" : "No active live emergency";
+  $("a-title").textContent = live.length ? "Active live alerts" : "All clear — no active emergencies";
+  $("a-feeds").textContent = feedStatus();
+  paintCampusStrip();
+  paintInspect();
   $("a-note").textContent = live.length
-    ? "These alerts come from live Open-Meteo weather and the USGS earthquake feed. Baseline risk zones are shown separately and are not emergencies."
-    : "Live feeds show no severe weather, cyclone, flood, heatwave or earthquake alert for Andhra Pradesh right now. Blue coastal and river overlays are baseline risk zones, not active emergencies.";
+    ? "These alerts come from live Open-Meteo weather, USGS earthquakes and the GDACS feed. Baseline risk zones are shown separately and are not emergencies."
+    : "All clear — no active emergencies across AP & 4 RGUKT campuses. Blue coastal and river overlays are baseline risk zones, not active emergencies.";
   const items = [
-    ...live.map((a) => ({ live: true, title: a.title, detail: a.detail })),
-    { live: false, title: "Coastal cyclone watch corridor", detail: "Baseline Bay of Bengal / Andhra coast risk zone. Not an active cyclone unless a live alert is listed above." },
+    ...live.map((a, idx) => ({ live: true, title: a.title, detail: a.detail, severity: a.severity, idx, at: a.at })),
+    { live: false, title: "Bay of Bengal Coastal Cyclone Watch", detail: "Baseline Andhra coast risk corridor. Not an active cyclone unless a live alert is listed above." },
     ...BASINS.map((b) => ({ live: false, title: b.name, detail: "Baseline flood-prone river basin. Not an active flood unless a live heavy-rain alert is listed above." })),
   ];
   $("a-list").replaceChildren(
@@ -1358,27 +1448,65 @@ function paintAlertCard() {
       const li = document.createElement("li");
       const b = document.createElement("b");
       b.className = it.live ? "live" : "base";
-      b.textContent = `${it.live ? "Live alert" : "Baseline risk"} · ${it.title}`;
+      b.textContent = `${it.live ? `${it.severity} · Live alert` : "Baseline risk"} · ${it.title}`;
       const s = document.createElement("span");
       s.textContent = it.detail;
       li.append(b, s);
+      if (it.live && it.at) {
+        const go = document.createElement("button");
+        go.type = "button";
+        go.className = "flyto";
+        go.dataset.act = "fly-alert";
+        go.dataset.idx = String(it.idx);
+        go.textContent = "Fly to";
+        li.append(go);
+      }
       return li;
     }),
   );
-  const src = alertNow?.failed ? "Live feeds did not answer. No emergency is invented." : `${alertNow?.weatherLive ? "Open-Meteo live" : "Open-Meteo unavailable"} · ${alertNow?.quakeLive ? "USGS live" : "USGS unavailable"}`;
-  $("a-fine").textContent = `${src} · ${alertNow ? new Date(alertNow.at).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata" }) : ""} IST`;
+  $("a-fine").textContent = "Tap a station on the map to inspect live temperature, wind, rainfall and campus safety. GDACS: Global Disaster Awareness and Coordination System.";
 }
 function paintBanner() {
   const text = bannerText(alertNow);
+  const sig = alertSignature(alertNow);
+  if (sig && sig !== alertDismissedSig) alertDismissed = false;
   const show = Boolean(text) && !alertDismissed;
   $("alertbar").hidden = !show;
-  if (show) $("alerttext").textContent = text;
+  if (!show) return;
+  $("alerttext").textContent = text;
+  const n = alertNow?.alerts?.length ?? 0;
+  $("alertcount").textContent = n > 1 ? `${n} alerts` : "1 alert";
+}
+async function flyDisasterStation(id) {
+  const p = (alertNow?.points ?? []).find((x) => x.id === id) ?? CAMPUS_WX.find((x) => x.id === id);
+  if (!p?.at || !map) return;
+  alertPick = { type: "station", station: p, at: p.at, id: p.id };
+  alertCard = true;
+  flyTo({ center: p.at, zoom: p.campus ? 11.4 : 9.2, pitch: 42, bearing: -8 });
+  paintAlertCard();
+  drawAlerts();
+}
+async function flyDisasterAlert(idx) {
+  const a = alertNow?.alerts?.[idx];
+  if (!a?.at || !map) return;
+  alertPick = { type: "alert", alert: a, at: a.at, id: a.eventid ?? a.title };
+  alertCard = true;
+  flyTo({ center: a.at, zoom: 8.2, pitch: 36, bearing: 0 });
+  paintAlertCard();
+  drawAlerts();
+}
+function inspectDisaster(hit) {
+  alertPick = hit;
+  alertCard = true;
+  showCard(null);
+  paintAlertCard();
+  drawAlerts();
 }
 async function refreshAlerts() {
   try {
     alertNow = await liveDisasters();
   } catch {
-    alertNow = { at: Date.now(), live: false, weatherLive: false, quakeLive: false, points: [], quakes: [], alerts: [], failed: true };
+    alertNow = { at: Date.now(), live: false, weatherLive: false, quakeLive: false, gdacsLive: false, points: [], quakes: [], gdacs: [], alerts: [], failed: true };
   }
   paintBanner();
   if (alertsOn) drawAlerts(), paintAlertCard();
@@ -1398,6 +1526,7 @@ async function setAlerts(on) {
     paintAlertCard();
   } else {
     alertCard = false;
+    alertPick = null;
     $("alertcard").hidden = true;
     $("alerts").hidden = true;
     await leaveApView();

@@ -23,7 +23,7 @@ The map engine is [GeoLibre](https://github.com/opengeos/GeoLibre) 3.15.0.
 | **Tour** | Visits nine landmarks, ending at the campus | Same |
 
 Search finds about 1,200 places, plus all four RGUKT campuses and their main buildings, Tirupati and Tirumala landmarks, villages and district headquarters across Andhra Pradesh, and Street View stops such as Revat Laboratories, Pernamitta Hill, Andhra Kesari University – Pernamitta Campus and the IndianOil station. *Morning*, *Noon*, *Golden hour*, *Night*, *Satellite* and *Signs* change the view.
-*Pollution heatmap*, *Population heatmap*, *AP Villages*, *Live Disasters & Alerts*, *Live Traffic* and *Town Potholes* stay off until you turn them on. Pollution uses live Open-Meteo air quality; population follows the IST clock and, when zoomed out, covers all 26 districts. Disaster alerts use live Open-Meteo weather and the USGS earthquake feed, and never invent an emergency. Live Traffic is an IST time-of-day congestion model for Ongole streets, NH-16, SH-39 and the Tirupati, Vijayawada and Visakhapatnam corridors. Town Potholes shows mapped road-condition notes; *Report Pothole* saves a pin only in this browser.
+*Pollution heatmap*, *Population heatmap*, *AP Villages*, *Live Disasters & Alerts*, *Live Traffic* and *Town Potholes* stay off until you turn them on. Pollution uses live Open-Meteo air quality; population follows the IST clock and, when zoomed out, covers all 26 districts. Disaster alerts use live Open-Meteo weather (including the next 24 hours), the USGS earthquake feed and current GDACS cyclone and flood notices, and never invent an emergency. The Live Disasters panel shows feed status, active alerts and a 4-RGUKT campus safety strip. Live Traffic is an IST time-of-day congestion model for Ongole streets, NH-16, SH-39 and the Tirupati, Vijayawada and Visakhapatnam corridors. Town Potholes shows mapped road-condition notes; *Report Pothole* saves a pin only in this browser.
 *Live sky* matches the light and clouds to Ongole right now. *Street View* opens 56 drive photographs along Kurnool Road (SH-39) through Pernamitta, with a synced map. *Google Street View* opens Google’s pictures at your spot in a new tab, where Google has them.
 **Now in Ongole** shows the current weather and air quality, recent local headlines, and food, shops, temples, hospitals and hotels near you.
 Camera markers and some place cards show real photographs.
@@ -66,7 +66,7 @@ Camera markers and some place cards show real photographs.
 | `site/assets/campus.js`, `props.js`, `geo.js` | Models of the campus, poles and temple, mosque and church roofs, built in code |
 | `site/assets/tirupati.js`, `svu.js` | Tirumala temple, Pushkarini, ghat road, Tirupati landmarks and the SVU campus on the satellite hills |
 | `site/assets/live.js` | Weather, air and headlines |
-| `site/assets/disasters.js` | Live Open-Meteo and USGS disaster checks |
+| `site/assets/disasters.js` | Live Open-Meteo, USGS and GDACS disaster checks |
 | `site/assets/traffic.js`, `potholes.js` | IST traffic corridors and town road-condition notes |
 | `site/assets/streetview.js`, `site/streetview/` | Kurnool Road Street View photographs and viewer |
 | `config/` | The GeoLibre project, map style and lock-down policy |

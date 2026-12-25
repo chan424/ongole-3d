@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://wayback.maptiles.arcgis.com https://wayback-a.maptiles.arcgis.com https://wayback-b.maptiles.arcgis.com https://api.open-meteo.com https://air-quality-api.open-meteo.com https://earthquake.usgs.gov; frame-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://wayback.maptiles.arcgis.com https://wayback-a.maptiles.arcgis.com https://wayback-b.maptiles.arcgis.com https://api.open-meteo.com https://air-quality-api.open-meteo.com https://earthquake.usgs.gov https://www.gdacs.org; frame-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Ongole in 3D</title>
@@ -26,7 +26,8 @@
 <div class="alertbar" id="alertbar" hidden role="status">
   <strong>Emergency alert</strong>
   <span id="alerttext"></span>
-  <button type="button" data-act="alerts" aria-pressed="false">Show on map</button>
+  <span id="alertcount"></span>
+  <button type="button" data-act="open-alert">Open &amp; fly</button>
   <button type="button" class="x" data-act="dismiss-alert" aria-label="Dismiss alert">×</button>
 </div>
 
@@ -106,9 +107,12 @@
 
 <aside class="card alert-card" id="alertcard" hidden aria-live="polite">
   <button class="x" data-act="close-alert" aria-label="Close">×</button>
-  <p class="te" id="a-kicker">Andhra Pradesh</p>
+  <p class="te" id="a-kicker">Andhra Pradesh · 4 RGUKT campuses</p>
   <h2 id="a-title">Live disasters &amp; alerts</h2>
+  <p class="feeds" id="a-feeds"></p>
+  <div class="campus-safety" id="a-campus" aria-label="RGUKT campus safety"></div>
   <p id="a-note"></p>
+  <div class="station-inspect" id="a-inspect" hidden></div>
   <ul id="a-list"></ul>
   <p class="fine" id="a-fine"></p>
 </aside>
