@@ -2,6 +2,7 @@
 // Local frame: x east, y north, metres from the temple. The hills stay the
 // real satellite photo; only the temple, roads, trees and town landmarks are drawn.
 import { Geo, MAT } from "./geo.js";
+import { buildSvu, svuMarks } from "./svu.js";
 
 const MX = (lat) => 111320 * Math.cos((lat * Math.PI) / 180);
 const MY = 110650;
@@ -13,10 +14,10 @@ export const TIRUPATI = {
   place: "Seshachalam hills and Tirupati town, Andhra Pradesh",
   origin: [79.3474, 13.6833],
   view: { center: [79.3477, 13.6832], zoom: 16.55, pitch: 58, bearing: -22 },
-  temple: { center: [79.34772, 13.68338], zoom: 17.92, pitch: 46, bearing: -38 },
+  temple: { center: [79.34768, 13.68322], zoom: 18.05, pitch: 48, bearing: -88 },
   aerial: { center: [79.372, 13.668], zoom: 14.15, pitch: 58, bearing: -22 },
   spawn: [79.34855, 13.68205],
-  aliases: ["Tirupati", "Tirumala", "Tirupathi", "Tirumala Hills", "TTD", "Seven Hills", "Seshachalam", "Venkateswara", "Balaji"],
+  aliases: ["Tirupati", "Tirumala", "Tirupathi", "Tirumala Hills", "TTD", "Seven Hills", "Seshachalam", "Venkateswara", "Balaji", "SVU", "Sri Venkateswara University"],
 };
 
 export function toLocal(lng, lat) {
@@ -37,6 +38,8 @@ const DARKLEAF = [0.1, 0.32, 0.12], ROAD = [0.42, 0.4, 0.38], PATH = [0.74, 0.66
 const LAMP = [1, 0.86, 0.5], DEEPAM = [1, 0.72, 0.28], PINK = [0.86, 0.62, 0.58], TEAL = [0.22, 0.42, 0.4];
 const COURT = [0.96, 0.91, 0.8], ROCK = [0.52, 0.46, 0.4], ROCK_B = [0.62, 0.54, 0.46];
 const RAIL = [0.28, 0.28, 0.3], CANOPY = [0.78, 0.74, 0.66];
+const OCHRE = [0.78, 0.52, 0.28], STRIPE_R = [0.78, 0.16, 0.14], STRIPE_W = [0.96, 0.94, 0.9];
+const GRANITE = [0.9, 0.88, 0.82], QUEUE = [0.72, 0.28, 0.2];
 
 /** Satellite ground is the map plane, as on Ongole and the RGUKT campuses. */
 export function groundZ() {
@@ -137,30 +140,54 @@ function gopuram(g, x, y, z, yaw, scale = 1, tiers = 9) {
   g.at();
 }
 
-/** Three-storey Dravidian vimana of Ananda Nilayam, sheathed in gold. */
+/** White lime-washed Tirumala gopuram: gold kalasams only on the crest. */
+function whiteGopuram(g, x, y, z, yaw, baseW, baseD, height, tiers, kalasams) {
+  g.at(x, y, z, yaw);
+  const w0 = baseW / 2, d0 = baseD / 2;
+  const body = height * 0.78;
+  g.box(-w0, w0, -d0, d0, 0, body * 0.28, WHITE, MAT.plaster, "");
+  g.box(-2.1, 2.1, d0 - 0.2, d0 + 0.18, 0, body * 0.22, [0.16, 0.1, 0.08], MAT.matte, "");
+  g.box(-2.4, 2.4, d0 + 0.12, d0 + 0.28, body * 0.22, body * 0.26, GOLD, MAT.metal, "");
+  let w = w0 * 0.96, d = d0 * 0.96, zz = body * 0.28;
+  for (let t = 0; t < tiers; t++) {
+    const h = (body * 0.72) / tiers;
+    g.box(-w, w, -d, d, zz, zz + h * 0.78, t % 2 ? CREAM : WHITE, MAT.plaster, "");
+    g.box(-w - 0.18, w + 0.18, -d - 0.18, d + 0.18, zz + h * 0.78, zz + h, WHITE, MAT.plaster, "");
+    const niches = Math.max(3, 5 - Math.floor(t / 2));
+    for (let i = 0; i < niches; i++) {
+      const s = ((i + 0.5) / niches - 0.5) * 1.55 * w;
+      g.lathe(s, d + 0.08, zz + 0.18, [[0.18, 0], [0.22, 0.28], [0.1, 0.62], [0.02, 0.82]], 6, WHITE, MAT.plaster);
+    }
+    zz += h;
+    w *= 0.86;
+    d *= 0.86;
+  }
+  g.lathe(0, 0, zz, [[w * 1.12, 0], [w * 1.22, 0.28], [w * 0.7, 0.62], [0.18, 0.82]], 14, WHITE, MAT.plaster);
+  const span = Math.max(0.35, w * 0.92);
+  for (let i = 0; i < kalasams; i++) {
+    const t = kalasams === 1 ? 0 : (i / (kalasams - 1) - 0.5) * 2;
+    kalasam(g, t * span, 0, zz + 0.78, 0.72);
+  }
+  g.at();
+}
+
+/** Three-storey Dravidian vimana of Ananda Nilayam, sheathed in gold. Footprint ~10 × 11 m. */
 function vimana(g, x, y, z) {
   g.at(x, y, z, 0);
-  g.box(-14.4, 14.4, -14.4, 14.4, 0, 1.15, STONE, MAT.concrete, "");
-  g.box(-13.6, 13.6, -13.6, 13.6, 1.15, 8.6, GOLD_DEEP, MAT.metal, "");
-  g.box(-14.15, 14.15, -14.15, 14.15, 8.35, 9.15, GOLD, MAT.metal, "");
+  g.box(-5.1, 5.1, -5.6, 5.6, 0, 0.7, STONE, MAT.concrete, "");
+  g.box(-4.8, 4.8, -5.3, 5.3, 0.7, 5.4, GOLD_DEEP, MAT.metal, "");
+  g.box(-5.05, 5.05, -5.55, 5.55, 5.2, 5.7, GOLD, MAT.metal, "");
   const tiers = [
-    [12.4, 9.15, 13.55, GOLD_DEEP],
-    [10.2, 13.55, 17.55, GOLD],
-    [8.05, 17.55, 21.15, GOLD_WARM],
+    [4.35, 5.7, 8.15, GOLD_DEEP],
+    [3.7, 8.15, 10.45, GOLD],
+    [3.05, 10.45, 12.55, GOLD_WARM],
   ];
   for (const [w, z0, z1, col] of tiers) {
-    g.box(-w, w, -w, w, z0, z1 - 0.38, col, MAT.metal, "");
-    g.box(-w - 0.42, w + 0.42, -w - 0.42, w + 0.42, z1 - 0.38, z1, CREAM, MAT.plaster, "");
-    for (const s of [-1, 1]) {
-      g.lathe(s * w * 0.62, w + 0.12, z0 + 0.35, [[0.28, 0], [0.34, 0.35], [0.16, 0.9], [0.02, 1.2]], 6, GOLD, MAT.metal);
-      g.lathe(s * w * 0.62, -w - 0.12, z0 + 0.35, [[0.28, 0], [0.34, 0.35], [0.16, 0.9], [0.02, 1.2]], 6, GOLD, MAT.metal);
-    }
+    g.box(-w, w, -w * 1.08, w * 1.08, z0, z1 - 0.22, col, MAT.metal, "");
+    g.box(-w - 0.18, w + 0.18, -w * 1.08 - 0.18, w * 1.08 + 0.18, z1 - 0.22, z1, GOLD, MAT.metal, "");
   }
-  g.box(-5.4, 5.4, -5.4, 5.4, 21.15, 23.05, GOLD_DEEP, MAT.metal, "");
-  g.lathe(0, 0, 23.05, [[6.4, 0], [6.9, 0.85], [6.2, 2.15], [4.4, 3.55], [2.3, 4.7], [0.7, 5.35]], 28, GOLD, MAT.metal, 0.04);
-  g.lathe(0, 0, 28.35, [[1.15, 0], [1.35, 0.28], [0.55, 0.62]], 14, GOLD_WARM, MAT.metal);
-  kalasam(g, 0, 0, 28.9, 2.7);
-  for (const [kx, ky] of [[-5.6, -5.6], [5.6, -5.6], [5.6, 5.6], [-5.6, 5.6]]) kalasam(g, kx, ky, 21.15, 0.85);
+  g.lathe(0, 0, 12.55, [[3.15, 0], [3.35, 0.45], [2.95, 1.25], [2.15, 2.05], [1.15, 2.65], [0.35, 2.95]], 22, GOLD, MAT.metal);
+  kalasam(g, 0, 0, 15.45, 1.35);
   g.at();
 }
 
@@ -239,7 +266,7 @@ function tank(g, x, y, z, w, d) {
     const outer = 9.2 - i * tread;
     const inner = outer - tread;
     const top = z + 0.28 + (stepsN - i) * 0.26;
-    const col = i % 2 ? CREAM : STONE;
+    const col = i % 2 ? OCHRE : [0.7, 0.46, 0.24];
     const x0 = x - w / 2 - outer, x1 = x + w / 2 + outer;
     const y0 = y - d / 2 - outer, y1 = y + d / 2 + outer;
     const ix0 = x - w / 2 - inner, ix1 = x + w / 2 + inner;
@@ -251,13 +278,21 @@ function tank(g, x, y, z, w, d) {
   }
   g.box(x - w / 2, x + w / 2, y - d / 2, y + d / 2, z + 0.06, z + 0.18, WATER_DEEP, MAT.gloss, "Z");
   g.quad([x - w / 2, y - d / 2, z + 0.22], [x + w / 2, y - d / 2, z + 0.22], [x + w / 2, y + d / 2, z + 0.22], [x - w / 2, y + d / 2, z + 0.22], [0, 0, 1], WATER, MAT.gloss);
-  g.box(x - 5.2, x + 5.2, y - 5.2, y + 5.2, z + 0.22, z + 0.7, STONE, MAT.concrete, "");
-  for (const dx of [-3.6, 3.6]) for (const dy of [-3.6, 3.6]) {
-    g.lathe(x + dx, y + dy, z + 0.7, [[0.22, 0], [0.18, 2.5], [0.28, 2.7]], 8, CREAM, MAT.plaster);
+  // Neerali Mandapam on the distinctive red-and-white striped base.
+  for (let i = 0; i < 8; i++) {
+    const col = i % 2 ? STRIPE_R : STRIPE_W;
+    g.box(x - 5.4, x + 5.4, y - 5.4, y + 5.4, z + 0.22 + i * 0.16, z + 0.38 + i * 0.16, col, MAT.concrete, "");
   }
-  g.box(x - 4.8, x + 4.8, y - 4.8, y + 4.8, z + 3.35, z + 3.75, WHITE, MAT.roof, "z");
-  g.lathe(x, y, z + 3.75, [[3.6, 0], [3.9, 0.42], [2.2, 1.4], [0.18, 2.05]], 16, GOLD, MAT.metal);
-  kalasam(g, x, y, z + 5.75, 1.25);
+  const mz = z + 1.5;
+  for (const dx of [-3.6, 3.6]) for (const dy of [-3.6, 3.6]) {
+    g.lathe(x + dx, y + dy, mz, [[0.22, 0], [0.18, 2.5], [0.28, 2.7]], 8, GOLD, MAT.metal);
+  }
+  for (const dx of [-1.2, 1.2]) for (const dy of [-3.6, 3.6]) {
+    g.lathe(x + dx, y + dy, mz, [[0.2, 0], [0.16, 2.5], [0.26, 2.7]], 8, GOLD, MAT.metal);
+  }
+  g.box(x - 4.8, x + 4.8, y - 4.8, y + 4.8, mz + 2.65, mz + 3.05, GOLD, MAT.metal, "z");
+  g.lathe(x, y, mz + 3.05, [[3.6, 0], [3.9, 0.42], [2.2, 1.4], [0.18, 2.05]], 16, GOLD, MAT.metal);
+  kalasam(g, x, y, mz + 5.05, 1.25);
 }
 
 function hall(g, x, y, z, w, d, h, col, yaw = 0) {
@@ -280,33 +315,38 @@ function smallTemple(g, x, y, z, yaw, scale = 1) {
   g.at();
 }
 
-function mada(g) {
+function mada(g, cx, cy) {
+  const hw = 92, hd = 78;
   const loop = [
-    [-96, -88], [96, -88], [96, 88], [-96, 88], [-96, -88],
+    [cx - hw, cy - hd], [cx + hw, cy - hd], [cx + hw, cy + hd], [cx - hw, cy + hd], [cx - hw, cy - hd],
   ];
-  ribbon(g, loop, 6.4, [0.78, 0.7, 0.54], 0.22);
-  for (let i = 0; i < 20; i++) {
-    const t = (i % 5) / 5;
-    const side = Math.floor(i / 5);
-    let x, y;
-    if (side === 0) (x = -80 + t * 160), (y = -104);
-    else if (side === 1) (x = 104), (y = -80 + t * 160);
-    else if (side === 2) (x = 80 - t * 160), (y = 104);
-    else (x = -104), (y = 80 - t * 160);
-    hall(g, x, y, 0, 11, 8, 5.4, i % 3 ? CREAM : WHITE, side * 1.57);
-    lamp(g, x * 0.9, y * 0.9);
+  ribbon(g, loop, 14.5, [0.78, 0.72, 0.58], 0.16);
+  for (let i = 0; i < 24; i++) {
+    const t = (i % 6) / 6;
+    const side = Math.floor(i / 6);
+    let x, y, yaw;
+    if (side === 0) (x = cx - hw + 18 + t * (hw * 2 - 36)), (y = cy - hd - 12), (yaw = 0);
+    else if (side === 1) (x = cx + hw + 12), (y = cy - hd + 16 + t * (hd * 2 - 32)), (yaw = 1.57);
+    else if (side === 2) (x = cx + hw - 18 - t * (hw * 2 - 36)), (y = cy + hd + 12), (yaw = 0);
+    else (x = cx - hw - 12), (y = cy + hd - 16 - t * (hd * 2 - 32)), (yaw = 1.57);
+    hall(g, x, y, 0, 12, 8, 5.2, i % 3 ? CREAM : WHITE, yaw);
+    lamp(g, x, y + (side === 0 ? 8 : side === 2 ? -8 : 0));
   }
 }
 
-function vaikuntam(g, cx, cy) {
-  for (const [r, n, h, col] of [[28, 9, 9.4, CREAM], [42, 11, 8.2, WHITE], [56, 13, 7.4, CREAM]]) {
+function vaikuntam(g, cx, cy, yaw = 0.15) {
+  g.at();
+  for (const [r, n, h] of [[26, 8, 8.6], [40, 11, 7.6], [54, 13, 6.8]]) {
     for (let i = 0; i < n; i++) {
-      const t = Math.PI * 0.12 + (i / (n - 1)) * Math.PI * 0.92;
-      const x = cx + Math.cos(t) * r, y = cy - Math.sin(t) * r * 0.72;
-      hall(g, x, y, 0, 12.5, 8.4, h, col, t + Math.PI / 2);
+      const t = Math.PI * 0.08 + (i / (n - 1)) * Math.PI * 0.84;
+      const x = cx + Math.cos(t + yaw) * r, y = cy + Math.sin(t + yaw) * r * 0.7;
+      hall(g, x, y, 0, 13.2, 8.6, h, i % 2 ? CREAM : WHITE, t + yaw + Math.PI / 2);
+      g.at(x, y, h, t + yaw + Math.PI / 2);
+      g.box(-6.8, 6.8, -4.5, 4.5, 0, 0.35, QUEUE, MAT.roof, "z");
+      g.at();
     }
   }
-  hall(g, cx + 8, cy - 8, 0, 18, 10, 6.2, SANDSTONE, 0.2);
+  hall(g, cx, cy, 0, 22, 12, 6.4, SANDSTONE, yaw);
 }
 
 function silathoranam(g, x, y) {
@@ -395,10 +435,10 @@ function mark(id, name, te, lng, lat, note, aliases = [], view = null) {
 }
 
 const VIEW = {
-  temple: { center: [79.34772, 13.68338], zoom: 17.92, pitch: 46, bearing: -38 },
-  ananda: { center: [79.34728, 13.68332], zoom: 18.35, pitch: 42, bearing: -18 },
-  pushkarini: { center: [79.34755, 13.68472], zoom: 18.12, pitch: 44, bearing: 8 },
-  vaikuntam: { center: [79.34655, 13.68205], zoom: 17.85, pitch: 50, bearing: 28 },
+  temple: { center: [79.34768, 13.68322], zoom: 18.05, pitch: 48, bearing: -88 },
+  ananda: { center: [79.34715, 13.68321], zoom: 18.45, pitch: 42, bearing: -86 },
+  pushkarini: { center: [79.34791, 13.68455], zoom: 18.18, pitch: 44, bearing: 6 },
+  vaikuntam: { center: [79.34681, 13.68186], zoom: 17.85, pitch: 50, bearing: 28 },
   sila: { center: [79.33996, 13.68739], zoom: 17.7, pitch: 52, bearing: -50 },
   alipiri: { center: [79.3998, 13.6504], zoom: 18.45, pitch: 42, bearing: -8 },
   gali: { center: toLngLat(2488, -1124), zoom: 18.05, pitch: 50, bearing: -18 },
@@ -414,10 +454,12 @@ export function tirupatiMarks() {
   const akhi = [79.3491, 13.6834];
   return [
     mark("tirupati", "Tirupati & Tirumala", "తిరుపతి – తిరుమల", 79.3474, 13.6816, "Featured Andhra Pradesh destination: Tirumala temple on the Seven Hills and Tirupati town below.", TIRUPATI.aliases, TIRUPATI.view),
-    mark("tirumala-temple", "Sri Venkateswara Swamy Temple", "శ్రీ వేంకటేశ్వర స్వామి ఆలయం", 79.34815, 13.68255, "Tirumala temple with the Rajagopuram, concentric prakaram walls and the gilded Ananda Nilayam vimana.", ["Balaji Temple", "Tirumala Temple", "Venkateswara Temple", "Sri Venkateswara Temple", "Srivari Temple"], VIEW.temple),
-    mark("ananda-nilayam", "Ananda Nilayam", "ఆనంద నిలయం", 79.34728, 13.6833, "Gilded three-storey vimana over the sanctum of Sri Venkateswara.", ["Gold Vimana", "Ananda Nilayam Vimana"], VIEW.ananda),
-    mark("pushkarini", "Swami Pushkarini", "స్వామి పుష్కరిణి", 79.3475, 13.68458, "Sacred tank with stepped ghats on all four sides and the central Neerali Mandapam.", ["Swami Pushkarini tank", "Pushkarini", "Neerali Mandapam"], VIEW.pushkarini),
-    mark("vaikuntam", "Vaikuntam Queue Complex", "వైకుంఠం క్యూ కాంప్లెక్స్", 79.34655, 13.68205, "Curved darshan halls of the Vaikuntam Queue Complex southwest of the temple.", ["Vaikuntam", "Queue Complex", "VQC"], VIEW.vaikuntam),
+    mark("tirumala-temple", "Sri Venkateswara Swamy Temple", "శ్రీ వేంకటేశ్వర స్వామి ఆలయం", 79.347683, 13.683222, "Tirumala temple on its east-to-west axis: Mahadwaram, Dwajasthambam, Vendi Vakili, Bangaru Vakili and the gilded Ananda Nilayam vimana.", ["Balaji Temple", "Tirumala Temple", "Venkateswara Temple", "Sri Venkateswara Temple", "Srivari Temple", "Mahadwaram"], VIEW.temple),
+    mark("ananda-nilayam", "Ananda Nilayam", "ఆనంద నిలయం", 79.347154, 13.683213, "Gilded three-storey vimana over the sanctum of Sri Venkateswara, with a rounded golden dome and a single crowning kalasam.", ["Gold Vimana", "Ananda Nilayam Vimana"], VIEW.ananda),
+    mark("pushkarini", "Swami Pushkarini", "స్వామి పుష్కరిణి", 79.34791, 13.684552, "Sacred tank north of the temple, with ochre stepped ghats and the central gilded Neerali Mandapam on a red-and-white striped base.", ["Swami Pushkarini tank", "Pushkarini", "Neerali Mandapam"], VIEW.pushkarini),
+    mark("varahaswamy", "Sri Varahaswamy Temple", "శ్రీ వరాహస్వామి ఆలయం", 79.347633, 13.684899, "Varahaswamy temple on the north bank of Swami Pushkarini.", ["Varahaswamy", "Varaha Swamy Temple"], { center: [79.347633, 13.684899], zoom: 18.2, pitch: 46, bearing: 12 }),
+    mark("vaikuntam", "Vaikuntam Queue Complex", "వైకుంఠం క్యూ కాంప్లెక్స్", 79.346808, 13.681855, "Curved darshan halls of Vaikuntam Queue Complex 1 southwest of the temple.", ["Vaikuntam", "Queue Complex", "VQC", "Vaikuntam Queue Complex 1"], VIEW.vaikuntam),
+    mark("vaikuntam-2", "Vaikuntam Queue Complex 2", "వైకుంఠం క్యూ కాంప్లెక్స్ 2", 79.344548, 13.682667, "Western Vaikuntam Queue Complex with curved compartments matching the satellite plan.", ["VQC 2", "Vaikuntam 2"], { center: [79.344548, 13.682667], zoom: 17.7, pitch: 50, bearing: 18 }),
     mark("annaprasadam", "Annaprasadam Complex", "అన్నప్రసాదం కాంప్లెక్స్", anna[0], anna[1], "Matrusri Tarigonda Vengamamba Annaprasadam dining halls north of the Tirumala temple.", ["Annaprasadam", "Anna Prasadam", "Nitya Annadanam"], { center: anna, zoom: 17.7, pitch: 50, bearing: 16 }),
     mark("akhilandam", "Akhilandam", "అఖిలాండం", akhi[0], akhi[1], "Akhilandam complex opposite the Mahadwaram of the Tirumala temple.", ["Akhilandam"], { center: akhi, zoom: 17.85, pitch: 50, bearing: -28 }),
     mark("silathoranam", "Silathoranam", "శిలాతోరణం", 79.33996, 13.68739, "Natural rock arch and viewpoint on the Tirumala hills.", ["Silathoranam", "Natural Arch", "Sila Thoranam"], VIEW.sila),
@@ -431,56 +473,75 @@ export function tirupatiMarks() {
     mark("padmavathi", "Sri Padmavathi Ammavari Temple", "శ్రీ పద్మావతి అమ్మవారి ఆలయం", 79.4478, 13.6073, "Padmavathi temple at Tiruchanur.", ["Padmavathi Temple", "Tiruchanur", "Alamelu Manga"], VIEW.padma),
     mark("tirupati-station", "Tirupati Railway Station", "తిరుపతి రైల్వే స్టేషన్", 79.4193, 13.6284, "Main railway station of Tirupati, with a temple-arch facade, concourse and platform canopies.", ["Tirupati Station", "TPTY"], VIEW.station),
     mark("seven-hills", "Tirumala Seven Hills", "తిరుమల ఏడు కొండలు", 79.3474, 13.686, "Seshachalam ridges: Seshadri, Neeladri, Garudadri, Anjanadri, Vrishabhadri, Narayanadri and Venkatadri.", ["Seven Hills", "Saptagiri", "Edu Kondalu"], TIRUPATI.aerial),
+    ...svuMarks(),
   ];
 }
 
 export function buildTirupati() {
-  const g = new Geo(180000);
+  const g = new Geo(280000);
   const solids = [];
   const add = (x, y, w, d, h) => solids.push({ x, y, w, d, h });
 
+  const [tx, ty] = toLocal(79.347683, 13.683222);
+  const [mx, my] = toLocal(79.348001, 13.683319);
+  const [dx, dy] = toLocal(79.347664, 13.683275);
+  const [vxk, vyk] = toLocal(79.347618, 13.683267);
+  const [bx, by] = toLocal(79.347522, 13.683258);
+  const [anx, any] = toLocal(79.347154, 13.683213);
+  const yawEW = Math.atan2(my - any, mx - anx);
+
   g.at();
-  g.box(-70, 70, -62, 62, 0.04, 0.18, COURT, MAT.concrete, "z");
-  prakaram(g, 0, 0, 0, 68, 58, 7.4, CREAM);
-  prakaram(g, 0, 0, 0, 50, 43, 6.4, WHITE);
-  prakaram(g, 0, 0, 0, 32, 27, 5.4, [0.98, 0.94, 0.84], false);
-  gopuram(g, 76, 0, 0, -Math.PI / 2, 1.72);
-  gopuram(g, 0, -64, 0, 0, 0.95);
-  gopuram(g, 0, 64, 0, Math.PI, 0.86);
-  gopuram(g, -74, 0, 0, Math.PI / 2, 0.86);
-  vimana(g, -8, 0, 0);
-  dwajasthambam(g, 10, 0);
-  baliPeetham(g, 18.5, 0);
-  garudaMandapam(g, 26, 0);
-  hall(g, 18, -28, 0, 26, 16, 5.6, CREAM);
-  hall(g, 22, 12, 0, 14, 18, 4.8, WHITE);
-  hall(g, -24, 12, 0, 14, 18, 4.8, WHITE);
-  tank(g, 10, 142, 0, 104, 68);
-  const [vx, vy] = toLocal(79.34655, 13.68205);
-  vaikuntam(g, vx, vy);
-  const [anx, any] = toLocal(79.34924, 13.68583);
-  hall(g, anx, any, 0, 72, 28, 12.4, CREAM, 0.08);
-  hall(g, anx + 8, any - 26, 0, 54, 18, 8.6, WHITE, 0.08);
+  // Thin courtyard paving only, so the satellite ground stays visible around the walls.
+  g.box(tx - 54, tx + 54, ty - 40, ty + 40, 0.03, 0.09, COURT, MAT.concrete, "z");
+  prakaram(g, tx, ty, 0, 56, 42, 6.6, GRANITE);
+  prakaram(g, tx - 2, ty, 0, 40, 30, 5.8, WHITE);
+  prakaram(g, anx + 8, any, 0, 22, 18, 5.1, CREAM, false);
+  whiteGopuram(g, mx, my, 0, yawEW - Math.PI / 2, 12, 10, 15.2, 5, 7);
+  whiteGopuram(g, vxk, vyk, 0, yawEW - Math.PI / 2, 8.4, 7.2, 9.4, 3, 7);
+  vimana(g, anx, any, 0);
+  dwajasthambam(g, dx, dy);
+  baliPeetham(g, (dx + vxk) / 2, (dy + vyk) / 2);
+  garudaMandapam(g, (vxk + bx) / 2, (vyk + by) / 2);
+  g.at(bx, by, 0, yawEW);
+  g.box(-1.6, 1.6, -0.35, 0.35, 0, 4.4, GOLD, MAT.metal, "");
+  g.box(-2.1, 2.1, -0.55, 0.55, 4.4, 4.85, GOLD_WARM, MAT.metal, "");
+  g.at();
+  hall(g, tx + 6, ty - 22, 0, 22, 12, 5.2, CREAM);
+  hall(g, tx + 10, ty + 16, 0, 12, 14, 4.6, WHITE);
+  hall(g, tx - 18, ty + 14, 0, 12, 14, 4.6, WHITE);
+  const [pkx, pky] = toLocal(79.34791, 13.684552);
+  tank(g, pkx, pky, 0, 78, 52);
+  const [vhx, vhy] = toLocal(79.347633, 13.684899);
+  smallTemple(g, vhx, vhy, 0, 0.05, 0.72);
+  const [vx, vy] = toLocal(79.346808, 13.681855);
+  vaikuntam(g, vx, vy, 0.35);
+  const [v2x, v2y] = toLocal(79.344548, 13.682667);
+  vaikuntam(g, v2x, v2y, -0.2);
+  const [apx, apy] = toLocal(79.34924, 13.68583);
+  hall(g, apx, apy, 0, 72, 28, 12.4, CREAM, 0.08);
+  hall(g, apx + 8, apy - 26, 0, 54, 18, 8.6, WHITE, 0.08);
   const [akx, aky] = toLocal(79.3491, 13.6834);
   hall(g, akx, aky, 0, 36, 22, 9.2, SANDSTONE, 0.04);
   const [sx0, sy0] = toLocal(79.33996, 13.68739);
   silathoranam(g, sx0, sy0);
-  mada(g);
-  add(0, 0, 148, 128, 22);
-  add(6, 132, 96, 68, 4);
+  mada(g, tx, ty);
+  add(tx, ty, 118, 90, 16);
+  add(pkx, pky, 96, 70, 6);
   add(vx, vy, 110, 80, 10);
-  add(anx, any, 80, 50, 12);
+  add(v2x, v2y, 110, 80, 10);
+  add(apx, apy, 80, 50, 12);
   add(akx, aky, 40, 26, 10);
   add(sx0, sy0, 40, 28, 14);
+  add(vhx, vhy, 22, 18, 10);
 
-  for (const [x, y] of [[-78, -68], [78, -68], [78, 68], [-78, 68], [86, -8], [86, 8], [-40, -78], [40, -78], [20, 78], [-20, 150], [40, 150]]) lamp(g, x, y);
-  for (const [x, y] of [[14, 8], [14, -8], [22, 8], [22, -8], [34, 10], [34, -10], [-18, 16], [-18, -16], [8, 22], [8, -22], [48, 6], [48, -6]]) deepam(g, x, y);
-  deepam(g, 76, 8, 0);
-  deepam(g, 76, -8, 0);
+  for (const [x, y] of [[tx - 78, ty - 68], [tx + 78, ty - 68], [tx + 78, ty + 68], [tx - 78, ty + 68], [mx + 10, my - 8], [mx + 10, my + 8], [tx - 40, ty - 78], [tx + 40, ty - 78], [pkx - 30, pky + 18], [pkx + 30, pky + 18]]) lamp(g, x, y);
+  for (const [x, y] of [[dx + 4, dy + 8], [dx + 4, dy - 8], [bx + 6, by + 8], [bx + 6, by - 8], [mx + 8, my + 6], [mx + 8, my - 6]]) deepam(g, x, y);
 
-  ribbon(g, GHAT, 10.5, ROAD, 0.32);
-  steps(g, METTU);
-  for (let i = 0; i < GHAT.length; i += 2) lamp(g, GHAT[i][0] + 7, GHAT[i][1] + 4);
+  const ghat = GHAT.filter(([x, y]) => Math.hypot(x - tx, y - ty) > 130 && Math.hypot(x - pkx, y - pky) > 70);
+  const mettu = METTU.filter(([x, y]) => Math.hypot(x - tx, y - ty) > 120);
+  ribbon(g, ghat, 10.5, ROAD, 0.32);
+  steps(g, mettu);
+  for (let i = 0; i < ghat.length; i += 2) lamp(g, ghat[i][0] + 7, ghat[i][1] + 4);
 
   const [ax, ay] = toLocal(79.3998, 13.6504);
   sapthagiriGate(g, ax, ay, 0);
@@ -526,7 +587,8 @@ export function buildTirupati() {
   }
   grove.push([-168, -70], [168, -80], [-40, 210], [50, 214], [-90, 200], [110, 196], [-180, 40], [186, 30]);
   for (const [x, y] of grove) {
-    if (Math.hypot(x - 8, y - 138) < 62) continue;
+    if (Math.hypot(x - pkx, y - pky) < 62) continue;
+    if (Math.hypot(x - tx, y - ty) < 100) continue;
     tree(g, x, y, 8.5 + (Math.abs(x + y) % 5));
   }
 
@@ -536,9 +598,11 @@ export function buildTirupati() {
     const t = rnd();
     const p = GHAT[Math.min(GHAT.length - 2, Math.floor(t * (GHAT.length - 1)))];
     const x = p[0] + (rnd() - 0.5) * 46, y = p[1] + (rnd() - 0.5) * 46;
-    if (Math.hypot(x, y) < 170) continue;
+    if (Math.hypot(x - tx, y - ty) < 170) continue;
     tree(g, x, y, 6.5 + rnd() * 5);
   }
+
+  buildSvu(g, (b) => b && solids.push(b));
 
   return { geo: g, solids, meta: TIRUPATI, marks: tirupatiMarks() };
 }

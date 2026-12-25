@@ -1,5 +1,5 @@
 // Draws the RK Valley, Nuzvid and Srikakulam campuses and the Tirupati /
-// Tirumala showcase on the satellite map, and walks those grounds.
+// Tirumala showcase, including SVU, on the satellite map, and walks those grounds.
 import { buildCampus, CAMPUSES, toLngLat, toLocal } from "./campuses.js";
 import { buildTirupati, TIRUPATI, toLocal as tirupatiLocal, toLngLat as tirupatiLngLat } from "./tirupati.js";
 
