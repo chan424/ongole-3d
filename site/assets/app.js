@@ -1214,6 +1214,7 @@ function drawHeat() {
   ctx.clearRect(0, 0, innerWidth, innerHeight);
   if (airOn && airNow) paintHeat(ctx, airBlobs(region, airNow), projectOngole, "air", false);
   if (peopleOn) paintHeat(ctx, peopleBlobs(region, istHour(), map.getZoom()), projectOngole, "people", false);
+  if (peopleOn && !airOn) paintLegend();
 }
 function paintLegend() {
   if (!airOn && !peopleOn) return void ($("legend").hidden = true);

@@ -80,7 +80,7 @@ body:has(#alertcard:not([hidden])) .stone{visibility:hidden}
 .village-card .badge[data-cat="Nallamala Forest"]{background:#dceee4;color:#1d4d38}
 .village-card .badge[data-cat="Remote Rural"]{background:#e4ebf7;color:#244a86}
 .village-card .badge[data-cat="Coastal / Island"]{background:#e3f0fc;color:#0b57d0}
-.village-explorer{top:calc(214px + env(safe-area-inset-top,0px));max-height:calc(100vh - 348px);overflow:hidden;display:flex;flex-direction:column;padding-bottom:12px}
+.card.village-explorer{top:calc(214px + env(safe-area-inset-top,0px));max-height:calc(100vh - 350px);overflow:hidden;display:flex;flex-direction:column;padding-bottom:12px}
 .village-explorer .feeds{font-size:13.5px;color:#3d4744}
 .v-chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 6px}
 .v-chips button{padding:6px 10px 4px;border-radius:999px;box-shadow:inset 0 0 0 1.5px var(--line);font-size:13.5px;font-weight:500;background:#fff}
@@ -106,6 +106,7 @@ body:has(#alertcard:not([hidden])) .stone{visibility:hidden}
 .village-legend p{display:flex;align-items:center;gap:8px}
 body.village-open .village-card{left:auto;right:204px;top:calc(214px + env(safe-area-inset-top,0px));width:min(320px,calc(100vw - 560px));max-height:calc(100vh - 360px)}
 body:has(#village-explorer:not([hidden])) .stone,body:has(#village:not([hidden])) .stone{visibility:hidden}
+body:has(#village-explorer:not([hidden])) .back-ongole{visibility:hidden}
 body.search-open .village-explorer,body.card-open .village-explorer,body:has(.view.open) .village-explorer,body:has(#now:not([hidden])) .village-explorer,body:has(#alertcard:not([hidden])) .village-explorer{visibility:hidden}
 .traffic-legend,.pothole-legend{left:var(--gap);right:auto;bottom:calc(128px + var(--sb));width:min(250px,calc(100vw - 28px))}
 .traffic-legend p,.pothole-legend p{display:flex;align-items:center;gap:8px}
@@ -320,13 +321,14 @@ body[data-sv=full] .board,body[data-sv=full] .view,body[data-sv=full] .switch,bo
   .help{top:auto;bottom:calc(268px + var(--sb));max-width:min(280px,calc(100vw - 150px))}
   [data-mode=ride] .card{bottom:calc(210px + var(--sb))}
   .nameplate{left:50%;transform:translateX(-50%);text-align:center;max-width:calc(100vw - 180px);padding:5px 10px 3px;top:calc(108px + env(safe-area-inset-top,0px));z-index:5}
-  .alert-card,.village-card,.village-explorer{top:auto;bottom:calc(148px + var(--sb));width:calc(100vw - 86px);max-height:28vh}
-  .village-explorer{width:calc(100vw - 28px);max-height:min(38vh,320px);left:var(--gap)}
+  .alert-card,.village-card,.card.village-explorer{top:auto;bottom:calc(148px + var(--sb));width:calc(100vw - 86px);max-height:28vh}
+  .card.village-explorer{width:calc(100vw - 28px);max-height:min(42vh,340px);left:var(--gap)}
   .card.alert-card{top:auto;bottom:calc(168px + var(--sb));max-height:min(40vh,340px);width:calc(100vw - 86px)}
   body.places-open .alert-card,body.places-open .village-explorer,body.places-open .village-card{visibility:hidden}
   body:has(#alertcard:not([hidden])) .stone{visibility:hidden}
   body:has(.view.open) .compass{visibility:hidden}
-  body.village-open .village-card{left:var(--gap);right:auto;top:auto;bottom:calc(148px + var(--sb));width:calc(100vw - 28px);max-height:min(36vh,300px)}
+  body.village-open .village-card{left:var(--gap);right:auto;top:auto;bottom:calc(148px + var(--sb));width:calc(100vw - 28px);max-height:min(46vh,390px);padding:12px 14px}
+  body.village-open .village-card .row{margin-top:8px}
   body.village-open .village-explorer{visibility:hidden}
   .village-legend{left:var(--gap);right:auto;bottom:calc(168px + var(--sb));width:min(220px,calc(100vw - 28px))}
   .explorer-reopen{left:var(--gap);right:auto;bottom:calc(188px + var(--sb))}
@@ -336,7 +338,8 @@ body[data-sv=full] .board,body[data-sv=full] .view,body[data-sv=full] .switch,bo
   .report-help{bottom:calc(210px + var(--sb))}
   .road-card,.report-card{top:auto;bottom:calc(148px + var(--sb));width:calc(100vw - 28px);max-height:28vh}
   .back-ongole{left:var(--gap);bottom:calc(148px + var(--sb))}
-  body:has(#village-explorer:not([hidden])) .legend,body:has(#village:not([hidden])) .legend{bottom:calc(46vh + var(--sb))}
+  body:has(#village-explorer:not([hidden])) .legend{left:var(--gap);right:auto;top:calc(152px + env(safe-area-inset-top,0px));bottom:auto;width:min(250px,calc(100vw - 28px))}
+  body:has(#village:not([hidden])) .legend{display:none}
   .now-card{max-height:36vh!important;bottom:calc(148px + var(--sb));top:auto}
   [data-mode=map] .card img,[data-mode=tour] .card img,[data-mode=orbit] .card img{max-height:16vh}
   .lift{bottom:calc(148px + var(--sb));right:12px}
