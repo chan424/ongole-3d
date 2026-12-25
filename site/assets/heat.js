@@ -1,6 +1,6 @@
 // Live air-quality and time-of-day population overlays.
 // Both stay off until the visitor turns them on.
-import { AP_PLACES } from "./ap-places.js";
+import { AP_DISTRICTS, AP_PLACES } from "./ap-places.js";
 
 const AQ = "https://air-quality-api.open-meteo.com/v1/air-quality";
 const FIELDS = "pm2_5,pm10,us_aqi,nitrogen_dioxide,ozone,european_aqi";
@@ -336,8 +336,12 @@ export function paintHeat(ctx, blobs, project, kind, clear = true) {
     const p = project(b);
     if (!p) continue;
     if (p.x < -120 || p.y < -120 || p.x > w + 120 || p.y > h + 120) continue;
-    const rx = Math.max(12, Math.min(p.rx ?? p.r ?? 36, 160));
-    const ry = Math.max(10, Math.min(p.ry ?? p.r ?? 36, 120));
+    const capX = kind === "people" ? 280 : 160;
+    const capY = kind === "people" ? 210 : 120;
+    const floorX = kind === "people" ? 16 : 12;
+    const floorY = kind === "people" ? 14 : 10;
+    const rx = Math.max(floorX, Math.min(p.rx ?? p.r ?? 36, capX));
+    const ry = Math.max(floorY, Math.min(p.ry ?? p.r ?? 36, capY));
     const [r, gch, bl, a] = heatColor(b.t, kind);
     ctx.save();
     ctx.translate(p.x, p.y);
@@ -366,15 +370,47 @@ export function airBlobs(id, aq) {
   });
 }
 
+const DELTA_HUBS = [
+  { at: [81.78, 16.72], r: 0.52, t: 0.74, label: "Godavari delta" },
+  { at: [81.12, 16.42], r: 0.4, t: 0.7, label: "West Godavari delta" },
+  { at: [80.92, 16.12], r: 0.42, t: 0.72, label: "Krishna delta" },
+  { at: [80.54, 16.32], r: 0.36, t: 0.8, label: "Vijayawada–Guntur" },
+  { at: [83.22, 17.69], r: 0.32, t: 0.82, label: "Visakhapatnam" },
+  { at: [80.05, 15.5], r: 0.22, t: 0.58, label: "Ongole coast" },
+];
+
+const SPARSE_HUBS = [
+  { at: [82.66, 18.08], r: 0.48, t: 0.14, label: "Paderu Agency" },
+  { at: [82.88, 18.32], r: 0.34, t: 0.16, label: "Araku Agency" },
+  { at: [81.72, 17.52], r: 0.4, t: 0.13, label: "Maredumilli forests" },
+  { at: [83.55, 18.78], r: 0.36, t: 0.15, label: "Manyam Agency" },
+  { at: [78.92, 15.92], r: 0.46, t: 0.12, label: "Nallamala" },
+  { at: [79.18, 15.72], r: 0.3, t: 0.14, label: "Nallamala east" },
+];
+
 export function apPeopleBlobs(hour = istHour()) {
   const day = hour >= 8 && hour <= 20 ? 1 : 0.74;
-  return AP_PLACES.map((p) => {
+  const blobs = [];
+  for (const d of AP_DISTRICTS) {
+    const urban = d.pop >= 2000000;
+    blobs.push({
+      at: d.at,
+      r: 0.34 + Math.min(0.22, d.pop / 9e6),
+      t: (0.4 + Math.min(0.48, d.pop / 3.4e6)) * day,
+      label: d.name,
+      kind: urban ? "core" : "civic",
+    });
+  }
+  for (const hub of DELTA_HUBS) blobs.push({ ...hub, t: hub.t * day, kind: "core" });
+  for (const hub of SPARSE_HUBS) blobs.push({ ...hub, t: hub.t * day, kind: "civic" });
+  for (const p of AP_PLACES) {
     const urban = p.category === "District HQ" || p.pop >= 80000;
     const sparse = p.category === "Tribal / Agency" || p.category === "Nallamala Forest";
-    const t = (urban ? 0.62 + Math.min(0.36, p.pop / 2.4e6) : sparse ? 0.16 : 0.3) * day;
-    const r = urban ? 0.14 + Math.min(0.2, p.pop / 5e6) : sparse ? 0.065 : 0.085;
-    return { at: p.at, r, t, label: p.name, kind: urban ? "core" : "civic" };
-  });
+    const t = (urban ? 0.58 + Math.min(0.34, p.pop / 2.4e6) : sparse ? 0.14 : 0.28) * day;
+    const r = urban ? 0.16 + Math.min(0.18, p.pop / 5e6) : sparse ? 0.08 : 0.1;
+    blobs.push({ at: p.at, r, t, label: p.name, kind: urban ? "core" : "civic" });
+  }
+  return blobs;
 }
 
 /** Local Ongole / campus density when zoomed in; AP-wide field when zoomed out. */
