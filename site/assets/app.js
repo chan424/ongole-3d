@@ -549,7 +549,8 @@ async function go(m, at) {
   if (away()) {
     if (m === "walk" || m === "fly") {
       ui(m);
-      walker.start(region, at ? [at.x, at.y] : destMeta().spawn, m);
+      const c = map.getCenter();
+      walker.start(region, at ? [at.x, at.y] : [c.lng, c.lat], m);
       $("street").textContent = destMeta().name;
       $("area").textContent = destMeta().place;
       return;
@@ -1131,7 +1132,7 @@ function restore() {
   const [x, y, bearing, pitch, last] = v.map(Number);
   if (v.length !== 5 || ![x, y, bearing, pitch, last].every(Number.isFinite)) return;
   const inOngole = x >= BOUNDS[0] && x <= BOUNDS[2] && y >= BOUNDS[1] && y <= BOUNDS[3];
-  const inTirupati = x >= 79.32 && x <= 79.47 && y >= 13.59 && y <= 13.71;
+  const inTirupati = x >= 79.32 && x <= 79.47 && y >= 13.58 && y <= 13.71;
   const campus = Object.values(CAMPUSES).find((c) => Math.hypot(x - c.origin[0], y - c.origin[1]) < 0.03);
   if (!inOngole && !inTirupati && !campus && !(x >= AP_BOUNDS[0] && x <= AP_BOUNDS[2] && y >= AP_BOUNDS[1] && y <= AP_BOUNDS[3])) return;
   const jump = async () => {
@@ -1225,7 +1226,7 @@ function showOngole(on) {
   document.querySelector('[data-act="sv"]').hidden = !on;
   $("sv-entry").hidden = !on;
   sv?.showRoute(on);
-  const tiruFly = new Set(["tirumala-temple", "pushkarini", "vaikuntam", "silathoranam", "alipiri", "galigopuram", "ghat-road", "kapila", "govindaraja", "padmavathi", "tirupati-station", "walk-campus"]);
+  const tiruFly = new Set(["tirumala-temple", "pushkarini", "vaikuntam", "silathoranam", "alipiri", "galigopuram", "ghat-road", "kapila", "govindaraja", "padmavathi", "tirupati-station", "svu", "svu-gate", "svu-admin", "svu-library", "svu-auditorium", "svu-svuce", "svu-stadium", "walk-campus"]);
   const ongoleFly = new Set(["campus", "walk-campus", "station", "church", "bus", "collector", "tank", "tirupati"]);
   for (const b of $("fly").querySelectorAll("button")) {
     if (region === "tirupati") b.hidden = !tiruFly.has(b.dataset.fly);
