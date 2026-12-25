@@ -549,7 +549,8 @@ async function go(m, at) {
   if (away()) {
     if (m === "walk" || m === "fly") {
       ui(m);
-      walker.start(region, at ? [at.x, at.y] : destMeta().spawn, m);
+      const c = map.getCenter();
+      walker.start(region, at ? [at.x, at.y] : [c.lng, c.lat], m);
       $("street").textContent = destMeta().name;
       $("area").textContent = destMeta().place;
       return;

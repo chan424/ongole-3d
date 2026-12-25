@@ -22,9 +22,22 @@ void main(){
   if(v_m>4.5 && v_m<5.5) c+=v_c.rgb*(0.2+0.46*u_night)+vec3(.14,.08,.015)*(0.22+1.15*u_night);
   if(v_m>0.5 && v_m<1.5) c=mix(c, vec3(.08,.52,.82)+v_c.rgb*.25, 0.55);
   float shade=v_c.a>0.9?1.:0.72;
-  float fog=u_mist*(0.04+0.08*clamp(v_p.z*18000.,0.,1.));
+  float fog=u_mist*(0.04+0.08*clamp(v_p.z*0.000462,0.,1.));
   o=vec4(mix(c,u_fog,0.03+fog)*shade,1.);
 }`;
+
+/** MapLibre's mercator matrix, rebuilt in float64 for local east/north/up metres. */
+function localClipMatrix(M, ox, oy, mpu) {
+  const L = new Float32Array(16);
+  for (let r = 0; r < 4; r++) {
+    const m0 = M[r], m1 = M[4 + r], m2 = M[8 + r], m3 = M[12 + r];
+    L[r] = m0 * mpu;
+    L[4 + r] = -m1 * mpu;
+    L[8 + r] = m2 * mpu;
+    L[12 + r] = m0 * ox + m1 * oy + m3;
+  }
+  return L;
+}
 
 function compile(gl, type, src) {
   const s = gl.createShader(type);
@@ -50,9 +63,11 @@ function pack(id) {
   const u = new Uint8Array(out.buffer);
   for (let i = 0; i < built.geo.n; i++) {
     const x = src[i * 5], y = src[i * 5 + 1], z = src[i * 5 + 2];
-    f[i * 5] = ox + x * mpu;
-    f[i * 5 + 1] = oy - y * mpu;
-    f[i * 5 + 2] = z * mpu;
+    // Keep local metres. Absolute Web Mercator in float32 snaps to about 2 m,
+    // which shatters domes, clock faces and gate columns far from the origin.
+    f[i * 5] = x;
+    f[i * 5 + 1] = y;
+    f[i * 5 + 2] = z;
     const o = i * 20;
     s[o + 12] = raw[o + 12];
     s[o + 13] = -raw[o + 13];
@@ -119,7 +134,7 @@ export function outpostLayer() {
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
       gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, packed.index, gl.STATIC_DRAW);
       gl.bindVertexArray(null);
-      return (meshes[id] = { vao, n: packed.index.length, solids: packed.solids, meta: packed.meta });
+      return (meshes[id] = { vao, n: packed.index.length, solids: packed.solids, meta: packed.meta, ox: packed.ox, oy: packed.oy, mpu: packed.mpu });
     },
     solids(id) {
       return this.mesh(id).solids;
@@ -128,7 +143,7 @@ export function outpostLayer() {
       if (!this.on || !active || !DESTINATIONS[active]) return;
       const mesh = this.mesh(active);
       const raw = args?.defaultProjectionData?.mainMatrix ?? args;
-      const M = raw instanceof Float32Array ? raw : new Float32Array(raw);
+      const M = localClipMatrix(raw, mesh.ox, mesh.oy, mesh.mpu);
       gl.useProgram(prog);
       gl.bindVertexArray(mesh.vao);
       gl.uniformMatrix4fv(u.m, false, M);
