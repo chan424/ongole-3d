@@ -35,7 +35,7 @@ button{cursor:pointer;border:0;background:none;padding:0;touch-action:manipulati
 #results .nm{min-width:0;overflow-wrap:anywhere}
 #results small{color:#5c6863;white-space:nowrap;flex:0 0 auto}
 #results .none{cursor:default;color:#5c6863}
-body.search-open .card,body.search-open .alert-card,body.search-open .village-card,body.search-open .village-explorer,body.search-open .road-card{visibility:hidden}
+body.search-open .card,body.search-open .alert-card,body.search-open .village-card,body.search-open .village-explorer,body.search-open .road-card,body.search-open .traffic-explorer,body.search-open .pothole-explorer{visibility:hidden}
 
 .nameplate{position:fixed;left:50%;top:calc(var(--gap) + env(safe-area-inset-top,0px));transform:translateX(-50%);background:#fff;border:2px solid var(--ink);border-radius:5px;padding:7px 18px 4px;text-align:center;box-shadow:0 4px 16px #0003;max-width:min(420px,60vw);z-index:5}
 .nameplate strong{display:block;font-size:19px;line-height:1.2;font-weight:600;font-stretch:84%}
@@ -108,6 +108,29 @@ body.village-open .village-card{left:auto;right:204px;top:calc(214px + env(safe-
 body:has(#village-explorer:not([hidden])) .stone,body:has(#village:not([hidden])) .stone{visibility:hidden}
 body:has(#village-explorer:not([hidden])) .back-ongole{visibility:hidden}
 body.search-open .village-explorer,body.card-open .village-explorer,body:has(.view.open) .village-explorer,body:has(#now:not([hidden])) .village-explorer,body:has(#alertcard:not([hidden])) .village-explorer{visibility:hidden}
+.card.traffic-explorer,.card.pothole-explorer{top:calc(214px + env(safe-area-inset-top,0px));max-height:calc(100vh - 350px);overflow:hidden;display:flex;flex-direction:column;padding-bottom:12px}
+.traffic-explorer .feeds,.pothole-explorer .feeds{font-size:13.5px;color:#3d4744}
+.traffic-explorer ul,.pothole-explorer ul{margin:0;padding:0;list-style:none;overflow:auto;flex:1;min-height:88px;overscroll-behavior:contain}
+.traffic-explorer li,.pothole-explorer li{border-top:1px solid #e6eae7}
+.traffic-explorer li button,.pothole-explorer li button{display:flex;justify-content:space-between;gap:10px;width:100%;text-align:left;padding:8px 2px 6px}
+.traffic-explorer li button:hover,.traffic-explorer li button[aria-current=true],.pothole-explorer li button:hover,.pothole-explorer li button[aria-current=true]{color:var(--green)}
+.traffic-explorer li small,.pothole-explorer li small{color:#5c6863;white-space:nowrap}
+.traffic-keys i{width:10px;height:10px;border-radius:50%;display:inline-block}
+.traffic-keys i[data-st=smooth]{background:#2e9d57}
+.traffic-keys i[data-st=moderate]{background:#d4b12a}
+.traffic-keys i[data-st=heavy]{background:#e07a1f}
+.traffic-keys i[data-st=congested]{background:#c8322b}
+.p-clear-row{margin-top:8px}
+.p-clear-row button{padding:7px 12px 5px;border-radius:6px;box-shadow:inset 0 0 0 1.5px var(--line);font-weight:500;background:#fff}
+.traffic-reopen{right:204px;left:auto}
+.pothole-reopen{right:204px;left:auto;bottom:calc(176px + var(--sb))}
+body.layers-both .pothole-reopen{bottom:calc(224px + var(--sb))}
+body:has(#traffic-explorer:not([hidden])) .pothole-explorer{left:auto;right:204px}
+body:has(#traffic-explorer:not([hidden])) .stone,body:has(#pothole-explorer:not([hidden])) .stone,body:has(#roadcard:not([hidden])) .stone,body:has(#reportcard:not([hidden])) .stone{visibility:hidden}
+body.search-open .traffic-explorer,body.card-open .traffic-explorer,body:has(.view.open) .traffic-explorer,body:has(#now:not([hidden])) .traffic-explorer,body:has(#alertcard:not([hidden])) .traffic-explorer,body:has(#village-explorer:not([hidden])) .traffic-explorer,body.search-open .pothole-explorer,body.card-open .pothole-explorer,body:has(.view.open) .pothole-explorer,body:has(#now:not([hidden])) .pothole-explorer,body:has(#alertcard:not([hidden])) .pothole-explorer,body:has(#village-explorer:not([hidden])) .pothole-explorer,body:has(#reportcard:not([hidden])) .traffic-explorer,body:has(#reportcard:not([hidden])) .pothole-explorer,body.road-open .traffic-explorer,body.road-open .pothole-explorer{visibility:hidden}
+body.road-open .road-card{left:auto;right:204px;top:calc(214px + env(safe-area-inset-top,0px));width:min(330px,calc(100vw - 560px));max-height:calc(100vh - 360px)}
+body.layers-both.road-open .road-card{right:204px}
+body:has(#traffic-explorer:not([hidden])):has(#pothole-explorer:not([hidden])) .road-card{top:calc(214px + env(safe-area-inset-top,0px))}
 .traffic-legend,.pothole-legend{left:var(--gap);right:auto;bottom:calc(128px + var(--sb));width:min(250px,calc(100vw - 28px))}
 .traffic-legend p,.pothole-legend p{display:flex;align-items:center;gap:8px}
 .traffic-legend i,.pothole-legend i{width:10px;height:10px;border-radius:50%;display:inline-block}
@@ -121,8 +144,10 @@ body.search-open .village-explorer,body.card-open .village-explorer,body:has(.vi
 .pothole-legend i[data-sev=Critical]{background:#7a1f1a}
 body.layers-both .pothole-legend{bottom:calc(278px + var(--sb))}
 .report-pothole{position:fixed;right:var(--gap);bottom:calc(236px + var(--sb));z-index:5;background:#1a73e8;color:#fff;border-radius:8px;padding:9px 14px 7px;font-weight:600;box-shadow:0 4px 16px #0003}
+body.layers-both:has(#pothole-explorer:not([hidden])):not(.road-open) .report-pothole{right:auto;left:calc(50% - 70px);bottom:calc(84px + var(--sb))}
 .report-pothole[aria-pressed=true]{background:#0b57d0}
-.report-help{position:fixed;left:50%;bottom:calc(148px + var(--sb));transform:translateX(-50%);z-index:5;margin:0;background:#1d2422e0;color:#fff;border-radius:6px;padding:8px 15px 5px;font-size:15px;text-align:center;max-width:calc(100vw - 28px)}
+.report-help{position:fixed;left:50%;bottom:calc(148px + var(--sb));transform:translateX(-50%);z-index:5;margin:0;background:#1d2422e0;color:#fff;border-radius:6px;padding:8px 15px 5px;font-size:15px;text-align:center;max-width:calc(100vw - 28px);display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap}
+.report-help button{background:#fff;color:#1d2422;border-radius:6px;padding:6px 12px 4px;font-weight:600}
 .road-card .badge,.report-card .badge{display:inline-block;margin-top:8px;padding:3px 9px 1px;border-radius:999px;background:#e4efe8;color:var(--deep);font-size:13.5px;font-weight:600}
 .road-card .badge[data-st=smooth]{background:#e5f6eb;color:#1b7a3a}
 .road-card .badge[data-st=moderate]{background:#fff4cc;color:#8a6a00}
@@ -133,7 +158,7 @@ body.layers-both .pothole-legend{bottom:calc(278px + var(--sb))}
 .sev-picks{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:10px 0 8px}
 .sev-picks button{padding:7px 11px 4px;border-radius:6px;box-shadow:inset 0 0 0 1.5px var(--line);font-weight:500;background:#fff}
 .sev-picks button[aria-pressed=true]{background:var(--green);color:#fff;box-shadow:none}
-#report-note{width:100%;height:40px;border:0;border-radius:6px;padding:2px 10px 0;box-shadow:inset 0 0 0 1.5px var(--line)}
+#report-note,#report-road{width:100%;height:40px;border:0;border-radius:6px;padding:2px 10px 0;box-shadow:inset 0 0 0 1.5px var(--line);margin-top:8px}
 body[data-report=pin] #map{cursor:crosshair}
 .alert-card ul{margin:8px 0 0;padding:0;list-style:none}
 .alert-card li{padding:8px 0 6px;border-top:1px solid #e6eae7}
@@ -223,6 +248,7 @@ body[data-sv=split] .sv{inset:0 42% 0 0}
 body[data-sv=split] #map{left:58%;width:42%}
 body[data-sv=split] .board,body[data-sv=split] .view,body[data-sv=split] .switch,body[data-sv=split] .fly,body[data-sv=split] .dest,body[data-sv=split] .stone,body[data-sv=split] .compass,body[data-sv=split] .modes,body[data-sv=split] .credit,body[data-sv=split] .card,body[data-sv=split] .legend,body[data-sv=split] .alertbar,body[data-sv=split] .back-ongole,body[data-sv=split] .explorer-reopen,body[data-sv=split] .report-pothole,body[data-sv=split] .report-help{visibility:hidden}
 body[data-sv=full] .board,body[data-sv=full] .view,body[data-sv=full] .switch,body[data-sv=full] .fly,body[data-sv=full] .dest,body[data-sv=full] .stone,body[data-sv=full] .compass,body[data-sv=full] .modes,body[data-sv=full] .credit,body[data-sv=full] .card,body[data-sv=full] .legend,body[data-sv=full] #signs,body[data-sv=full] #mini,body[data-sv=full] .nameplate,body[data-sv=full] .alertbar,body[data-sv=full] .back-ongole,body[data-sv=full] .explorer-reopen,body[data-sv=full] .report-pothole,body[data-sv=full] .report-help{visibility:hidden}
+[data-mode=walk] .traffic-explorer,[data-mode=fly] .traffic-explorer,[data-mode=ride] .traffic-explorer,[data-mode=walk] .pothole-explorer,[data-mode=fly] .pothole-explorer,[data-mode=ride] .pothole-explorer,[data-mode=walk] .traffic-legend,[data-mode=fly] .traffic-legend,[data-mode=ride] .traffic-legend,[data-mode=walk] .pothole-legend,[data-mode=fly] .pothole-legend,[data-mode=ride] .pothole-legend,[data-mode=walk] .report-pothole,[data-mode=fly] .report-pothole,[data-mode=ride] .report-pothole,[data-mode=walk] .report-help,[data-mode=fly] .report-help,[data-mode=ride] .report-help,[data-mode=walk] .traffic-reopen,[data-mode=fly] .traffic-reopen,[data-mode=ride] .traffic-reopen,[data-mode=walk] .pothole-reopen,[data-mode=fly] .pothole-reopen,[data-mode=ride] .pothole-reopen{display:none!important}
 .board .now{display:flex;justify-content:space-between;align-items:baseline;gap:12px;width:100%;margin-top:9px;padding:5px 2px 0;text-align:left;font-size:15px;line-height:1.3;border-radius:4px}
 .now b{font-weight:600;white-space:nowrap}
 .now span{opacity:.92;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -322,7 +348,7 @@ body[data-sv=full] .board,body[data-sv=full] .view,body[data-sv=full] .switch,bo
   [data-mode=ride] .card{bottom:calc(210px + var(--sb))}
   .nameplate{left:50%;transform:translateX(-50%);text-align:center;max-width:calc(100vw - 180px);padding:5px 10px 3px;top:calc(108px + env(safe-area-inset-top,0px));z-index:5}
   .alert-card,.village-card,.card.village-explorer{top:auto;bottom:calc(148px + var(--sb));width:calc(100vw - 86px);max-height:28vh}
-  .card.village-explorer{width:calc(100vw - 28px);max-height:min(42vh,340px);left:var(--gap)}
+  .card.village-explorer,.card.traffic-explorer,.card.pothole-explorer{width:calc(100vw - 28px);max-height:min(42vh,340px);left:var(--gap);top:auto;bottom:calc(148px + var(--sb))}
   .card.alert-card{top:auto;bottom:calc(168px + var(--sb));max-height:min(40vh,340px);width:calc(100vw - 86px)}
   body.places-open .alert-card,body.places-open .village-explorer,body.places-open .village-card{visibility:hidden}
   body:has(#alertcard:not([hidden])) .stone{visibility:hidden}
@@ -332,12 +358,23 @@ body[data-sv=full] .board,body[data-sv=full] .view,body[data-sv=full] .switch,bo
   body.village-open .village-explorer{visibility:hidden}
   .village-legend{left:var(--gap);right:auto;bottom:calc(168px + var(--sb));width:min(220px,calc(100vw - 28px))}
   .explorer-reopen{left:var(--gap);right:auto;bottom:calc(188px + var(--sb))}
+  .traffic-reopen,.pothole-reopen{left:var(--gap);right:auto;bottom:calc(188px + var(--sb))}
+  body.layers-both .pothole-reopen{bottom:calc(236px + var(--sb))}
   .traffic-legend,.pothole-legend{left:var(--gap);right:auto;bottom:calc(168px + var(--sb));width:min(230px,calc(100vw - 28px))}
   body.layers-both .pothole-legend{bottom:calc(300px + var(--sb))}
   .report-pothole{left:var(--gap);right:auto;bottom:calc(148px + var(--sb))}
+  body.potholes-open .report-pothole{bottom:calc(42vh + 156px + var(--sb))}
   .report-help{bottom:calc(210px + var(--sb))}
+  body.potholes-open .report-help{top:calc(152px + env(safe-area-inset-top,0px));bottom:auto}
   .road-card,.report-card{top:auto;bottom:calc(148px + var(--sb));width:calc(100vw - 28px);max-height:28vh}
+  body.road-open .road-card{left:var(--gap);right:auto;width:calc(100vw - 28px);max-height:min(42vh,340px)}
+  body:has(#traffic-explorer:not([hidden])) .pothole-explorer{visibility:hidden}
+  body.places-open .traffic-explorer,body.places-open .pothole-explorer,body.road-open .traffic-explorer,body.road-open .pothole-explorer,body:has(#reportcard:not([hidden])) .traffic-explorer,body:has(#reportcard:not([hidden])) .pothole-explorer{visibility:hidden}
+  body.road-open .report-pothole,body:has(#reportcard:not([hidden])) .report-pothole{visibility:hidden}
+  body:has(#traffic-explorer:not([hidden])) .compass,body:has(#pothole-explorer:not([hidden])) .compass,body.road-open .compass,body:has(#reportcard:not([hidden])) .compass{visibility:hidden}
   .back-ongole{left:var(--gap);bottom:calc(148px + var(--sb))}
+  body.traffic-open .back-ongole{bottom:calc(42vh + 156px + var(--sb))}
+  body.potholes-open .back-ongole{bottom:calc(42vh + 204px + var(--sb))}
   body:has(#village-explorer:not([hidden])) .legend{left:var(--gap);right:auto;top:calc(152px + env(safe-area-inset-top,0px));bottom:auto;width:min(250px,calc(100vw - 28px))}
   body:has(#village:not([hidden])) .legend{display:none}
   .now-card{max-height:36vh!important;bottom:calc(148px + var(--sb));top:auto}
