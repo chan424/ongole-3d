@@ -117,6 +117,26 @@
   <p class="fine" id="a-fine"></p>
 </aside>
 
+<aside class="card village-explorer" id="village-explorer" hidden aria-label="AP Villages Explorer">
+  <button class="x" data-act="close-explorer" aria-label="Close villages explorer">×</button>
+  <p class="te">Andhra Pradesh · 26 districts</p>
+  <h2>AP Villages Explorer</h2>
+  <p class="feeds" id="v-count">175 reference places</p>
+  <div class="v-chips" id="v-cats" role="group" aria-label="Village category"></div>
+  <label class="v-district" for="v-district">District
+    <select id="v-district" aria-label="Filter by district"></select>
+  </label>
+  <ul id="v-list"></ul>
+  <div class="v-legend" aria-hidden="true">
+    <span><i data-cat="hq"></i> District HQ</span>
+    <span><i data-cat="tribal"></i> Tribal / Agency</span>
+    <span><i data-cat="forest"></i> Nallamala Forest</span>
+    <span><i data-cat="rural"></i> Remote Rural</span>
+    <span><i data-cat="coast"></i> Coastal / Island</span>
+  </div>
+  <p class="fine">Approximate reference data: coordinates, population and elevation are rounded public figures, not a survey.</p>
+</aside>
+
 <aside class="card village-card" id="village" hidden aria-live="polite">
   <button class="x" data-act="close-village" aria-label="Close">×</button>
   <p class="te" id="v-kicker">Andhra Pradesh</p>
@@ -125,16 +145,23 @@
   <p id="v-where"></p>
   <p id="v-stats"></p>
   <p id="v-note"></p>
+  <p id="v-campus"></p>
+  <div class="row">
+    <button class="go" data-act="fly-nearest-rgukt" id="v-fly-rgukt">Fly to nearest RGUKT</button>
+  </div>
   <div class="row"><button data-act="close-village">Close</button><button class="go" data-act="back-ongole">Back to Ongole</button></div>
   <p class="fine">Approximate reference data: coordinates, population and elevation are rounded public figures, not a survey.</p>
 </aside>
 <button type="button" class="back-ongole" id="back-ongole" data-act="back-ongole" hidden>Back to Ongole</button>
+<button type="button" class="explorer-reopen" id="explorer-reopen" data-act="open-explorer" hidden>Villages Explorer</button>
 
 <aside class="legend village-legend" id="village-legend" hidden>
   <strong>AP Villages &amp; Districts</strong>
   <p><i data-cat="hq"></i> District HQ</p>
   <p><i data-cat="tribal"></i> Tribal / Agency</p>
-  <p><i data-cat="forest"></i> Forest / Remote</p>
+  <p><i data-cat="forest"></i> Nallamala Forest</p>
+  <p><i data-cat="rural"></i> Remote Rural</p>
+  <p><i data-cat="coast"></i> Coastal / Island</p>
   <p class="fine">Approximate reference markers. Click a marker to fly there.</p>
 </aside>
 

@@ -9,7 +9,7 @@ import { TIRUPATI, tirupatiMarks } from "./tirupati.js";
 import { airQuality, aqiBand, airBlobs, peopleBlobs, paintHeat, istHour, SITES } from "./heat.js";
 import { loadStreetView, createStreetView, streetViewPlaces } from "./streetview.js";
 import { liveDisasters, paintDisasters, bannerText, topAlert, alertSignature, hitDisaster, stationStatus, stationAlerts, AP_VIEW, AP_BOUNDS, BASINS, CAMPUS_WX } from "./disasters.js";
-import { apSearchPlaces, formatPop } from "./ap-places.js";
+import { AP_DISTRICTS, AP_PLACES, VILLAGE_CATEGORIES, apSearchPlaces, categoryCounts, filterApPlaces, formatPop, nearestRgukt } from "./ap-places.js";
 import { paintVillages, hitVillage } from "./villages.js";
 import { liveCorridors, paintTraffic, hitCorridor, trafficNote } from "./traffic.js";
 import { allPotholes, paintPotholes, hitPothole, saveReport, deleteReport, reloadReports, SEVERITIES } from "./potholes.js";
@@ -39,7 +39,7 @@ let map, app, mover, town, landmarks = [], places = [], photos = [], mode = "map
 let tod = "noon", region = "ongole", outpost = null, walker = null, airOn = false, peopleOn = false, airNow = null, heatTimer = 0;
 let sv = null, svPlaces = [];
 let alertsOn = false, alertNow = null, alertDismissed = false, alertCard = false, alertPick = null, alertDismissedSig = "";
-let villagesOn = false, village = null, apAway = false;
+let villagesOn = false, village = null, apAway = false, explorerOpen = false, villageCat = "All", villageDistrict = "All";
 let trafficOn = false, potholesOn = false, trafficNow = [], roadPick = null;
 let reportMode = false, pendingPin = null, reportSeverity = "Moderate";
 const campusPlaces = allCampusMarks();
@@ -90,7 +90,7 @@ async function boot() {
   await land;
   performance.mark("ready:data");
   ({ map, app } = e);
-  if (location.hostname === "localhost" || location.hostname === "127.0.0.1") window.ongole3d = { map, world, get mover() { return mover; }, get walker() { return walker; }, get mode() { return mode; }, get town() { return town; }, get outpost() { return outpost; }, get region() { return region; }, get sv() { return sv; }, heat: () => ({ airOn, peopleOn, region }), alerts: () => ({ alertsOn, alertNow }), villages: () => ({ villagesOn, village, apAway }), roads: () => ({ trafficOn, potholesOn, reportMode, pendingPin, reports: reloadReports() }) };
+  if (location.hostname === "localhost" || location.hostname === "127.0.0.1") window.ongole3d = { map, world, get mover() { return mover; }, get walker() { return walker; }, get mode() { return mode; }, get town() { return town; }, get outpost() { return outpost; }, get region() { return region; }, get sv() { return sv; }, heat: () => ({ airOn, peopleOn, region }), alerts: () => ({ alertsOn, alertNow }), villages: () => ({ villagesOn, village, apAway, explorerOpen, villageCat, villageDistrict, count: AP_PLACES.length }), roads: () => ({ trafficOn, potholesOn, reportMode, pendingPin, reports: reloadReports() }) };
   landmarks = marks.features.map((f) => ({ ...f.properties, at: f.geometry.coordinates }));
   places = list;
   photos = shots;
@@ -171,7 +171,7 @@ async function boot() {
       if (corridor) return showRoad(corridor, "traffic");
     }
     if (villagesOn) {
-      const hit = hitVillage(map, ev.lngLat);
+      const hit = hitVillage(map, ev.lngLat, 16, filterApPlaces({ category: villageCat, district: villageDistrict }));
       if (hit) return visitAp(hit);
     }
     if (alertsOn) {
@@ -836,7 +836,9 @@ function search(q) {
       const aliases = (p.aliases ?? []).map((a) => String(a).toLowerCase());
       const n = `${name} ${extra} ${p.group ?? ""}`.toLowerCase();
       if (!words.every((w) => n.includes(w))) return null;
-      return { p, score: (name === q || aliases.includes(q) ? 20 : 0) + (aliases.includes(q) ? 16 : 0) + (name.startsWith(q) ? 8 : 0) + (name.includes(q) ? 6 : 0) + (extra.includes(q) ? 5 : 0) + (` ${n}`.includes(` ${words[0]}`) ? 2 : 0) + p.boost };
+      const campusQuery = /rgukt|iiit|ssn|ongole|rk valley|nuzvid|srikakulam/.test(q);
+      const villagePenalty = p.village && campusQuery ? -8 : 0;
+      return { p, score: (name === q || aliases.includes(q) ? 20 : 0) + (aliases.includes(q) ? 16 : 0) + (name.startsWith(q) ? 8 : 0) + (name.includes(q) ? 6 : 0) + (extra.includes(q) ? 5 : 0) + (` ${n}`.includes(` ${words[0]}`) ? 2 : 0) + p.boost + villagePenalty };
     })
     .filter(Boolean)
     .sort((a, b) => b.score - a.score || a.p.name.length - b.p.name.length)
@@ -908,6 +910,8 @@ function keydown(e) {
   if (sv?.key(e)) return;
   if (e.key === "Escape" && (reportMode || pendingPin || !$("reportcard").hidden)) return exitReport();
   if (e.key === "Escape" && !$("roadcard").hidden) return showRoad(null);
+  if (e.key === "Escape" && !$("village").hidden) return showVillage(null);
+  if (e.key === "Escape" && explorerOpen) return setExplorer(false);
   if (e.key === "Escape" && $("view").classList.contains("open")) return ($("view").classList.remove("open"), document.querySelector(".view .more")?.setAttribute("aria-expanded", "false"));
   if (e.key === "Escape" && !$("now").hidden) return openNow(false);
   if (e.key === "Escape" && document.body.classList.contains("places-open")) return setPlaces(false);
@@ -1028,8 +1032,11 @@ const ACT = {
   },
   villages: async (b) => {
     villagesOn = toggle(b);
-    if (villagesOn) await enterApView(true);
-    else {
+    if (villagesOn) {
+      explorerOpen = true;
+      await enterApView(true);
+    } else {
+      explorerOpen = false;
       showVillage(null);
       await leaveApView();
     }
@@ -1112,6 +1119,9 @@ const ACT = {
   north: () => map.easeTo({ bearing: 0 }),
   close: () => (stopTour(), showCard(null)),
   "close-village": () => showVillage(null),
+  "close-explorer": () => setExplorer(false),
+  "open-explorer": () => setExplorer(true),
+  "fly-nearest-rgukt": () => flyNearestRgukt(),
   "back-ongole": () => backToOngole(),
   "walk-here": () => card && go("walk", { x: card.at[0], y: card.at[1], bearing: map.getBearing() }),
   "fly-here": () => card && go("fly", { x: card.at[0], y: card.at[1] - 0.0016, bearing: 0, alt: 80, pitch: 66 }),
@@ -1219,12 +1229,12 @@ function paintLegend() {
   } else {
     $("leg-title").style.color = "";
     const statewide = map.getZoom() < 12.35;
-    $("leg-title").textContent = statewide ? "Andhra Pradesh population" : `${site.name} population`;
+    $("leg-title").textContent = statewide ? "Statewide Andhra Pradesh population" : `${site.name} population`;
     $("leg-body").textContent = statewide
-      ? "Approximate density across all 26 districts: cities and corridors run hotter, tribal and forest villages stay sparse."
+      ? "Approximate density across all 26 districts: Krishna and Godavari deltas and city hubs run hotter; Araku, Paderu and Nallamala stay sparse."
       : site.people;
     $("leg-note").textContent = statewide
-      ? `Reference overlay · IST ${String(istHour()).padStart(2, "0")}:00. Zoom in on Ongole or an RGUKT campus for local density.`
+      ? `Statewide heatmap · IST ${String(istHour()).padStart(2, "0")}:00. Zoom in on Ongole or an RGUKT campus for local density.`
       : `Density follows IST ${String(istHour()).padStart(2, "0")}:00 — academic blocks by day, hostels at night, sports late afternoon.`;
   }
   $("leg-scale")?.setAttribute("data-kind", airOn ? "air" : "people");
@@ -1279,11 +1289,14 @@ async function setRegion(id, fly = true) {
   $("dest").querySelector("[data-region]")?.setAttribute("aria-pressed", String(id === "tirupati"));
   clearHeat();
   villagesOn = false;
+  explorerOpen = false;
   apAway = false;
   showVillage(null);
   document.querySelector('[data-act="villages"]')?.setAttribute("aria-pressed", "false");
   $("villages").hidden = true;
   $("village-legend").hidden = true;
+  $("village-explorer").hidden = true;
+  $("explorer-reopen").hidden = true;
   clearRoads();
   map.stop();
   releaseControls();
@@ -1571,11 +1584,83 @@ async function leaveApView() {
   syncBounds();
   flyTo(region === "ongole" ? { center: [80.045, 15.505], zoom: 14.6, pitch: 50, bearing: -20 } : destView());
 }
+function filteredVillages() {
+  return filterApPlaces({ category: villageCat, district: villageDistrict });
+}
+function setExplorer(on) {
+  explorerOpen = Boolean(on) && villagesOn;
+  drawVillages();
+}
+function paintExplorer() {
+  const panel = $("village-explorer");
+  if (!panel) return;
+  const districtPlaces = filterApPlaces({ category: "All", district: villageDistrict });
+  const counts = categoryCounts(districtPlaces);
+  const places = filteredVillages();
+  $("v-count").textContent = `${places.length} of ${AP_PLACES.length} reference places · all 26 districts`;
+  if (!$("v-cats").children.length) {
+    $("v-cats").replaceChildren(
+      ...VILLAGE_CATEGORIES.map((cat) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.dataset.cat = cat;
+        b.onclick = () => {
+          villageCat = cat;
+          explorerStamp = "";
+          drawVillages();
+        };
+        return b;
+      }),
+    );
+  }
+  for (const b of $("v-cats").children) {
+    const cat = b.dataset.cat;
+    b.textContent = `${cat} ${counts[cat] ?? 0}`;
+    b.setAttribute("aria-pressed", String(cat === villageCat));
+  }
+  if (!$("v-district").options.length) {
+    const all = document.createElement("option");
+    all.value = "All";
+    all.textContent = "All 26 districts";
+    $("v-district").append(all);
+    for (const d of AP_DISTRICTS) {
+      const o = document.createElement("option");
+      o.value = d.name;
+      o.textContent = d.name;
+      $("v-district").append(o);
+    }
+    $("v-district").onchange = () => {
+      villageDistrict = $("v-district").value;
+      explorerStamp = "";
+      drawVillages();
+    };
+  }
+  $("v-district").value = villageDistrict;
+  $("v-list").replaceChildren(
+    ...places.map((p) => {
+      const li = document.createElement("li"), b = document.createElement("button"), s = document.createElement("small");
+      b.type = "button";
+      b.setAttribute("aria-current", String(village?.id === p.id));
+      s.textContent = p.category === "District HQ" ? p.district : p.mandal;
+      b.append(p.name, s);
+      b.onclick = () => visitAp(p);
+      li.append(b);
+      return li;
+    }),
+  );
+}
+let explorerStamp = "";
 function drawVillages() {
   $("villages").hidden = !villagesOn;
-  $("village-legend").hidden = !villagesOn;
+  $("village-explorer").hidden = !(villagesOn && explorerOpen);
+  $("village-legend").hidden = !(villagesOn && !explorerOpen);
+  $("explorer-reopen").hidden = !(villagesOn && !explorerOpen && $("village").hidden);
+  if (villagesOn && explorerOpen) {
+    const stamp = `${villageCat}|${villageDistrict}|${village?.id ?? ""}`;
+    if (stamp !== explorerStamp) (explorerStamp = stamp), paintExplorer();
+  }
   if (!villagesOn || !map) return;
-  paintVillages(heatCanvas("villages"), map, village?.id);
+  paintVillages(heatCanvas("villages"), map, village?.id, filteredVillages());
 }
 function paintBack() {
   $("back-ongole").hidden = !(apAway && $("village").hidden);
@@ -1583,6 +1668,7 @@ function paintBack() {
 function showVillage(p) {
   village = p;
   $("village").hidden = !p;
+  document.body.classList.toggle("village-open", Boolean(p));
   paintBack();
   if (!p) {
     drawVillages();
@@ -1591,19 +1677,31 @@ function showVillage(p) {
   showCard(null);
   showRoad(null);
   openNow(false);
+  const near = nearestRgukt(p.at);
   $("v-kicker").textContent = p.district;
   $("v-name").textContent = p.name;
   $("v-cat").textContent = p.category;
+  $("v-cat").dataset.cat = p.category;
   $("v-where").textContent = `${p.mandal} mandal · ${p.district} district`;
   $("v-stats").textContent = `${formatPop(p.pop)} people · about ${p.elev} m elevation`;
   $("v-note").textContent = p.note;
+  $("v-campus").textContent = `Nearest RGUKT campus: ${near.name} · about ${near.km < 10 ? near.km.toFixed(1) : Math.round(near.km)} km`;
+  $("v-fly-rgukt").textContent = `Fly to ${near.short}`;
+  $("v-fly-rgukt").dataset.campus = near.id;
   drawVillages();
+}
+async function flyNearestRgukt() {
+  const id = $("v-fly-rgukt")?.dataset.campus;
+  if (!id) return;
+  showVillage(null);
+  await setRegion(id);
 }
 async function visitAp(p) {
   stopTour();
   const keepVillages = villagesOn, keepPeople = peopleOn, keepAlerts = alertsOn, keepTraffic = trafficOn, keepPotholes = potholesOn;
   if (region !== "ongole") await setRegion("ongole", false);
   villagesOn = keepVillages;
+  explorerOpen = keepVillages;
   peopleOn = keepPeople;
   alertsOn = keepAlerts;
   trafficOn = keepTraffic;
@@ -1629,9 +1727,12 @@ async function backToOngole() {
   paintBack();
   showVillage(null);
   villagesOn = false;
+  explorerOpen = false;
   document.querySelector('[data-act="villages"]')?.setAttribute("aria-pressed", "false");
   $("villages").hidden = true;
   $("village-legend").hidden = true;
+  $("village-explorer").hidden = true;
+  $("explorer-reopen").hidden = true;
   if (peopleOn) {
     peopleOn = false;
     document.querySelector('[data-act="people"]')?.setAttribute("aria-pressed", "false");

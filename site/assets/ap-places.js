@@ -165,13 +165,83 @@ export const AP_PLACES = [
   P("rapur", "Rapur", "Rapur", "SPSR Nellore", "Remote Rural", 79.5332, 14.2009, 12000, 70, "Upland mandal town west of Nellore."),
   P("venkatagiri", "Venkatagiri", "Venkatagiri", "Tirupati", "Remote Rural", 79.5809, 13.9576, 32000, 50, "Estate town in northern Tirupati district."),
   P("kandukur", "Kandukur", "Kandukur", "SPSR Nellore", "Remote Rural", 79.9071, 15.2130, 57000, 20, "Northern Nellore market town."),
+
+  // Agency hamlets beyond the mandal towns
+  P("borra", "Borra", "Ananthagiri", "Alluri Sitharama Raju", "Tribal / Agency", 83.0404, 18.2806, 3500, 705, "Cave hamlet on the Visakhapatnam–Araku ghat.", ["Borra Caves", "Borra Guhalu"]),
+  P("sunkarametta", "Sunkarametta", "Dumbriguda", "Alluri Sitharama Raju", "Tribal / Agency", 82.9680, 18.2680, 2800, 980, "High Agency hamlet on the Araku ghat road."),
+  P("yrameswaram", "Y. Ramavaram", "Y. Ramavaram", "Alluri Sitharama Raju", "Tribal / Agency", 81.8480, 17.8520, 7000, 280, "Remote Agency mandal headquarters in the Sileru forests.", ["Y Ramavaram", "Addateegala Agency"]),
+  P("devipatnam", "Devipatnam", "Devipatnam", "Alluri Sitharama Raju", "Tribal / Agency", 81.6480, 17.3480, 8000, 48, "Godavari Agency village below the Papikonda hills."),
+  P("vrpuram", "V.R. Puram", "V.R. Puram", "Alluri Sitharama Raju", "Tribal / Agency", 81.2780, 17.6820, 6000, 62, "River Agency mandal village near the Sabari.", ["VR Puram", "V R Puram"]),
+  P("rajavommangi", "Rajavommangi", "Rajavommangi", "Alluri Sitharama Raju", "Tribal / Agency", 82.2280, 17.5220, 8000, 220, "Agency mandal village east of Rampachodavaram."),
+  P("vararamachandrapuram", "Vararamachandrapuram", "Vararamachandrapuram", "Alluri Sitharama Raju", "Tribal / Agency", 81.1780, 17.5180, 5000, 55, "Far-western Godavari Agency village near the Telangana border.", ["Vara Ramachandrapuram"]),
+  P("lothugedda", "Lothugedda", "Chintapalle", "Alluri Sitharama Raju", "Tribal / Agency", 82.3120, 17.8280, 4000, 820, "High Agency hamlet on the Chintapalli plateau."),
+  P("downuru", "Downuru", "G.Madugula", "Alluri Sitharama Raju", "Tribal / Agency", 82.4180, 18.1180, 3500, 860, "Remote Agency hamlet west of Paderu."),
+  P("makkuva", "Makkuva", "Makkuva", "Parvathipuram Manyam", "Tribal / Agency", 83.2520, 18.6680, 9000, 130, "Manyam mandal village toward the Salur Agency."),
+  P("komarada", "Komarada", "Komarada", "Parvathipuram Manyam", "Tribal / Agency", 83.4780, 18.9180, 8000, 150, "Northern Manyam tribal mandal village."),
+  P("mentada", "Mentada", "Mentada", "Vizianagaram", "Tribal / Agency", 83.2780, 18.4520, 7000, 140, "Agency-edge mandal village west of Salur."),
+
+  // Nallamala tiger-reserve fringe
+  P("pecheruvu", "Pecheruvu", "Dornala", "Prakasam", "Nallamala Forest", 78.9330, 16.0170, 2500, 310, "Forest hamlet on the Prakasam side of the Srisailam road.", ["Pecheruvu village"]),
+  P("chinnarutla", "Chinnarutla", "Dornala", "Prakasam", "Nallamala Forest", 79.0020, 15.9050, 1800, 290, "Nallamala fringe hamlet near Dornala."),
+  P("rollapenta", "Rollapenta", "Atmakur", "Nandyal", "Nallamala Forest", 78.7820, 15.7480, 2200, 340, "Tiger-reserve fringe village in the Nallamala forest."),
+  P("mahanandi", "Mahanandi", "Mahanandi", "Nandyal", "Nallamala Forest", 78.6230, 15.4780, 8000, 220, "Temple village at the eastern foot of the Nallamala hills."),
+  P("ahobilam", "Ahobilam", "Allagadda", "Nandyal", "Nallamala Forest", 78.7210, 15.1320, 6000, 280, "Hill temple village on the Nallamala fringe.", ["Ahobilam Temple", "Upper Ahobilam"]),
+  P("bairluty", "Bairluty", "Atmakur", "Nandyal", "Nallamala Forest", 78.8480, 15.8220, 1500, 360, "Forest hamlet on the Srisailam ghat."),
+  P("nagaluty", "Nagaluty", "Srisailam", "Nandyal", "Nallamala Forest", 78.9180, 15.7820, 1200, 350, "Remote Nallamala hamlet south of Srisailam."),
+  P("farahabad", "Farahabad", "Srisailam", "Nandyal", "Nallamala Forest", 78.8680, 16.0120, 1800, 420, "Forest township on the Srisailam plateau."),
+  P("veligonda", "Veligonda", "Tarlupadu", "Prakasam", "Nallamala Forest", 79.3480, 15.7180, 9000, 180, "Veligonda hill-fringe village in western Prakasam.", ["Veligonda hills"]),
+  P("gundlakamma", "Gundlakamma", "Addanki", "Prakasam", "Remote Rural", 79.8220, 15.7780, 5000, 38, "Village on the Gundlakamma reservoir fringe.", ["Gundlakamma reservoir"]),
+
+  // Remote Prakasam villages around Ongole's home district
+  P("komarolu", "Komarolu", "Komarolu", "Prakasam", "Remote Rural", 79.0180, 15.2680, 8000, 180, "Remote western Prakasam mandal village."),
+  P("veligandla", "Veligandla", "Veligandla", "Prakasam", "Remote Rural", 79.3820, 15.1780, 7000, 92, "Southern Prakasam mandal village."),
+  P("hanumanthunipadu", "Hanumanthunipadu", "Hanumanthunipadu", "Prakasam", "Remote Rural", 79.3180, 15.0480, 6000, 72, "Far-southern Prakasam mandal village."),
+  P("marripudi", "Marripudi", "Marripudi", "Prakasam", "Remote Rural", 79.8480, 15.5220, 9000, 42, "Inland Prakasam mandal village west of Ongole."),
+  P("konakanamitla", "Konakanamitla", "Konakanamitla", "Prakasam", "Remote Rural", 79.7180, 15.6820, 8000, 48, "Mandal village between Podili and Darsi."),
+  P("kothapatnam", "Kothapatnam", "Kothapatnam", "Prakasam", "Coastal / Island", 80.1550, 15.4280, 14000, 4, "Coastal mandal village south of Ongole.", ["Kotha Patnam"]),
+
+  // Rayalaseema drought-prone and upland towns
+  P("gooty", "Gooty", "Gooty", "Anantapur", "Remote Rural", 77.6320, 15.1180, 48000, 350, "Fort town in northern Anantapur district.", ["Gooty Fort"]),
+  P("hindupur", "Hindupur", "Hindupur", "Sri Sathya Sai", "Remote Rural", 77.4920, 13.8290, 151000, 621, "Southern Rayalaseema town near the Karnataka border."),
+  P("pulivendula", "Pulivendula", "Pulivendula", "YSR Kadapa", "Remote Rural", 78.2280, 14.4210, 65000, 280, "Upland town west of Kadapa, near RGUKT RK Valley.", ["Pulivendla"]),
+  P("jammalamadugu", "Jammalamadugu", "Jammalamadugu", "YSR Kadapa", "Remote Rural", 78.3830, 14.8470, 46000, 180, "Gandikota-side town in western Kadapa.", ["Jammalamadugu", "Gandikota"]),
+  P("badvel", "Badvel", "Badvel", "YSR Kadapa", "Remote Rural", 79.0580, 14.7450, 70000, 140, "Eastern Kadapa mandal town toward the Nallamala."),
+  P("allagadda", "Allagadda", "Allagadda", "Nandyal", "Remote Rural", 78.5120, 15.1320, 42000, 210, "Southern Nandyal mandal town."),
+  P("mantralayam", "Mantralayam", "Mantralayam", "Kurnool", "Remote Rural", 77.4280, 15.9420, 18000, 318, "Tungabhadra temple town on the Karnataka border.", ["Mantralayam", "Manchala"]),
+  P("pileru", "Pileru", "Pileru", "Annamayya", "Remote Rural", 78.9460, 13.6560, 42000, 480, "Upland mandal town in southern Annamayya district.", ["Piler"]),
+  P("rajampet", "Rajampet", "Rajampet", "Annamayya", "Remote Rural", 79.1580, 14.1950, 54000, 148, "Eastern Annamayya town toward the Cheyyeru."),
+  P("srikalahasti", "Srikalahasti", "Srikalahasti", "Tirupati", "Remote Rural", 79.7030, 13.7500, 80000, 32, "Temple town on the Swarnamukhi.", ["Kalahasti", "Srikalahasti Temple"]),
+
+  // North coast, deltas, islands and lagoon fringe
+  P("palasa", "Palasa", "Palasa", "Srikakulam", "Coastal / Island", 84.4160, 18.7730, 57000, 12, "Cashew town on the north Andhra coast.", ["Palasa Kasibugga"]),
+  P("baruva", "Baruva", "Sompeta", "Srikakulam", "Coastal / Island", 84.5880, 18.8820, 8000, 6, "Coastal hamlet between Sompeta and Ichchapuram.", ["Baruva port"]),
+  P("kalingapatnam", "Kalingapatnam", "Gara", "Srikakulam", "Coastal / Island", 84.1280, 18.3380, 9000, 5, "Coastal village at the Vamsadhara mouth."),
+  P("hopeisland", "Hope Island", "Kakinada Rural", "Kakinada", "Coastal / Island", 82.3260, 16.9750, 800, 2, "Sand-spit island off Kakinada harbour.", ["Hope Island Kakinada"]),
+  P("uppada", "Uppada", "U.Kothapalli", "Kakinada", "Coastal / Island", 82.3330, 17.0830, 10000, 4, "Coastal weaving village north of Kakinada."),
+  P("hamsaladeevi", "Hamsaladeevi", "Nagayalanka", "Krishna", "Coastal / Island", 80.9220, 15.9780, 7000, 2, "Diviseema island village at the Krishna mouth.", ["Diviseema", "Hamsaladeevi"]),
+  P("nizampatnam", "Nizampatnam", "Nizampatnam", "Bapatla", "Coastal / Island", 80.6680, 15.9050, 18000, 3, "Fishing harbour on the Bapatla coast."),
+  P("chirala", "Chirala", "Chirala", "Bapatla", "Coastal / Island", 80.3530, 15.8240, 87000, 6, "Coastal weaving town in Bapatla district."),
+  P("krishnapatnam", "Krishnapatnam", "Muthukur", "SPSR Nellore", "Coastal / Island", 80.1250, 14.2880, 12000, 4, "Port village south of Nellore."),
+  P("pulicat", "Pulicat", "Tada", "Tirupati", "Coastal / Island", 80.3160, 13.4160, 6000, 2, "Lagoon village on the Pulicat fringe.", ["Pulicat Lake", "Pazhaverkadu"]),
+  P("sriharikota", "Sriharikota", "Sullurpeta", "Tirupati", "Coastal / Island", 80.2300, 13.7200, 8000, 8, "Island village on the Sriharikota barrier spit.", ["SHAR", "Sriharikota Island"]),
+  P("sullurpeta", "Sullurpeta", "Sullurpeta", "Tirupati", "Coastal / Island", 80.0220, 13.7000, 27000, 8, "Mainland town beside the Pulicat and Sriharikota fringe."),
+  P("bheemunipatnam", "Bheemunipatnam", "Bheemunipatnam", "Visakhapatnam", "Coastal / Island", 83.4470, 17.8910, 55000, 8, "Coastal town north of Visakhapatnam.", ["Bheemili"]),
+
+  // Remaining district coverage so every reorganized district has more than its headquarters
+  P("bobbili", "Bobbili", "Bobbili", "Vizianagaram", "Remote Rural", 83.3590, 18.5720, 57000, 107, "Historic fort town in Vizianagaram district."),
+  P("kovvur", "Kovvur", "Kovvur", "East Godavari", "Remote Rural", 81.7310, 17.0160, 40000, 16, "Godavari-bank town opposite Rajamahendravaram."),
+  P("narasapuram", "Narasapuram", "Narasapuram", "West Godavari", "Coastal / Island", 81.6980, 16.4360, 58000, 4, "Godavari-mouth town in West Godavari.", ["Narsapur"]),
+  P("nuzvid", "Nuzvid", "Nuzvid", "Eluru", "Remote Rural", 80.8460, 16.7880, 58000, 42, "Mandal town beside RGUKT Nuzvid.", ["Nuzvid town", "Nuzividu"]),
+  P("tiruvuru", "Tiruvuru", "Tiruvuru", "NTR", "Remote Rural", 80.6090, 17.1120, 28000, 72, "Northern NTR mandal town toward the Eastern Ghats."),
+  P("tenali", "Tenali", "Tenali", "Guntur", "Remote Rural", 80.6400, 16.2430, 164000, 15, "Krishna-delta town in Guntur district."),
+  P("mangalagiri", "Mangalagiri", "Mangalagiri", "Guntur", "Remote Rural", 80.5680, 16.4310, 107000, 24, "Town between Vijayawada and Guntur."),
 ];
 
 export function apSearchPlaces() {
   return AP_PLACES.map((p) => ({
     ...p,
     group: p.category === "District HQ" ? `${p.district} district` : `${p.mandal} · ${p.district}`,
-    extra: `${p.mandal} ${p.district} ${p.category} ${(p.aliases ?? []).join(" ")} Andhra Pradesh village`,
+    extra: `${p.mandal} ${p.district} ${p.category} ${p.category.replace(/\s*\/\s*/g, " ")} ${(p.aliases ?? []).join(" ")} Andhra Pradesh village agency forest tribal coastal island remote rural`,
     boost: p.category === "District HQ" ? 2.4 : 2.1,
     village: true,
   }));
@@ -185,4 +255,40 @@ export function formatPop(n) {
   if (!Number.isFinite(n)) return "Not listed";
   if (n >= 100000) return `About ${(n / 100000).toFixed(n >= 1000000 ? 1 : 2).replace(/\.0+$/, "")} lakh`;
   return `About ${n.toLocaleString("en-IN")}`;
+}
+
+export const RGUKT_CAMPUSES = [
+  { id: "ongole", name: "RGUKT Ongole", short: "Ongole & SSN", at: [79.969, 15.5377] },
+  { id: "rkv", name: "RGUKT RK Valley", short: "RK Valley", at: [78.5392, 14.3354] },
+  { id: "nuzvid", name: "RGUKT Nuzvid", short: "Nuzvid", at: [80.8226, 16.7924] },
+  { id: "sklm", name: "RGUKT Srikakulam", short: "Srikakulam", at: [83.8254, 18.2888] },
+];
+
+export function haversineKm(a, b) {
+  const rad = (d) => (d * Math.PI) / 180;
+  const dLat = rad(b[1] - a[1]), dLng = rad(b[0] - a[0]);
+  const s = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a[1])) * Math.cos(rad(b[1])) * Math.sin(dLng / 2) ** 2;
+  return 2 * 6371 * Math.asin(Math.min(1, Math.sqrt(s)));
+}
+
+export function nearestRgukt(at) {
+  let best = RGUKT_CAMPUSES[0], gap = Infinity;
+  for (const campus of RGUKT_CAMPUSES) {
+    const km = haversineKm(at, campus.at);
+    if (km < gap) (gap = km), (best = campus);
+  }
+  return { ...best, km: gap };
+}
+
+export const VILLAGE_CATEGORIES = ["All", "District HQ", "Tribal / Agency", "Nallamala Forest", "Remote Rural", "Coastal / Island"];
+
+export function filterApPlaces({ category = "All", district = "All" } = {}) {
+  return AP_PLACES.filter((p) => (category === "All" || p.category === category) && (district === "All" || p.district === district));
+}
+
+export function categoryCounts(places = AP_PLACES) {
+  const counts = { All: places.length };
+  for (const cat of VILLAGE_CATEGORIES) if (cat !== "All") counts[cat] = 0;
+  for (const p of places) counts[p.category] = (counts[p.category] ?? 0) + 1;
+  return counts;
 }
