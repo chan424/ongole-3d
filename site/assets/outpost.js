@@ -18,8 +18,8 @@ void main(){
   vec3 day=v_c.rgb*(0.74+0.38*d)*mix(vec3(1.),vec3(1.07,.98,.88),0.32);
   vec3 eve=v_c.rgb*(0.58+0.36*d)*vec3(1.1,.86,.60);
   vec3 c=mix(day,eve,u_night);
-  if(v_m>2.5 && v_m<3.5) c=mix(c, v_c.rgb*1.35+vec3(.28,.18,.05), max(u_night,0.55));
-  if(v_m>4.5 && v_m<5.5) c+=v_c.rgb*(0.22+0.38*u_night)+vec3(.1,.06,.01)*(0.3+u_night);
+  if(v_m>2.5 && v_m<3.5) c=mix(c, v_c.rgb*1.42+vec3(.34,.2,.05), max(u_night,0.42));
+  if(v_m>4.5 && v_m<5.5) c+=v_c.rgb*(0.2+0.46*u_night)+vec3(.14,.08,.015)*(0.22+1.15*u_night);
   if(v_m>0.5 && v_m<1.5) c=mix(c, vec3(.08,.52,.82)+v_c.rgb*.25, 0.55);
   float shade=v_c.a>0.9?1.:0.72;
   float fog=u_mist*(0.04+0.08*clamp(v_p.z*18000.,0.,1.));

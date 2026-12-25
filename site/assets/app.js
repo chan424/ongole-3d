@@ -584,7 +584,7 @@ async function visit(p, view = {}) {
     if (mode === "walk") {
       walker.start(region, p.at);
       ui("walk");
-    } else flyTo({ center: p.at, zoom: p.campus && String(p.id).endsWith("campus") ? 16.4 : region === "tirupati" ? 17.55 : 17.2, pitch: 58, bearing: map.getBearing() + 18, ...(p.id === "tirumala-temple" || p.id === "ananda-nilayam" || p.id === "pushkarini" || p.id === "tirupati" ? TIRUPATI.temple : {}), ...view });
+    } else flyTo({ center: p.at, zoom: p.campus && String(p.id).endsWith("campus") ? 16.4 : region === "tirupati" ? 17.55 : 17.2, pitch: 58, bearing: map.getBearing() + 18, ...(p.view ?? (p.id === "tirupati" ? TIRUPATI.view : p.id === "tirumala-temple" ? TIRUPATI.temple : {})), ...view });
     showCard(p);
     return;
   }
@@ -774,9 +774,12 @@ function search(q) {
     const all = [...svPlaces, ...campusPlaces.map((l) => ({ ...l, boost: 6, extra: `${l.te ?? ""} ${(l.aliases ?? []).join(" ")}` })), ...tirupatiPlaces.map((l) => ({ ...l, boost: 5, extra: `${l.te ?? ""} ${(l.aliases ?? []).join(" ")}` })), ...landmarks.map((l) => ({ ...l, boost: 3, extra: l.te })), ...villagePlaces, ...places.map(([name, group, x, y]) => ({ name, group, at: [x, y], boost: group === "Area" ? 1 : 0 }))];
   hits = all
     .map((p) => {
-      const n = `${p.name} ${p.extra ?? ""} ${p.group ?? ""}`.toLowerCase();
+      const name = p.name.toLowerCase();
+      const extra = `${p.extra ?? ""}`.toLowerCase();
+      const aliases = (p.aliases ?? []).map((a) => String(a).toLowerCase());
+      const n = `${name} ${extra} ${p.group ?? ""}`.toLowerCase();
       if (!words.every((w) => n.includes(w))) return null;
-      return { p, score: (p.name.toLowerCase().startsWith(q) ? 5 : 0) + (` ${n}`.includes(` ${words[0]}`) ? 2 : 0) + p.boost };
+      return { p, score: (name === q || aliases.includes(q) ? 20 : 0) + (aliases.includes(q) ? 16 : 0) + (name.startsWith(q) ? 8 : 0) + (name.includes(q) ? 6 : 0) + (extra.includes(q) ? 5 : 0) + (` ${n}`.includes(` ${words[0]}`) ? 2 : 0) + p.boost };
     })
     .filter(Boolean)
     .sort((a, b) => b.score - a.score || a.p.name.length - b.p.name.length)
@@ -1142,7 +1145,7 @@ function showOngole(on) {
   document.querySelector('[data-act="sv"]').hidden = !on;
   $("sv-entry").hidden = !on;
   sv?.showRoute(on);
-  const tiruFly = new Set(["tirumala-temple", "alipiri", "ghat-road", "kapila", "govindaraja", "padmavathi", "tirupati-station", "walk-campus"]);
+  const tiruFly = new Set(["tirumala-temple", "pushkarini", "vaikuntam", "silathoranam", "alipiri", "galigopuram", "ghat-road", "kapila", "govindaraja", "padmavathi", "tirupati-station", "walk-campus"]);
   const ongoleFly = new Set(["campus", "walk-campus", "station", "church", "bus", "collector", "tank", "tirupati"]);
   for (const b of $("fly").querySelectorAll("button")) {
     if (region === "tirupati") b.hidden = !tiruFly.has(b.dataset.fly);
@@ -1184,6 +1187,7 @@ async function setRegion(id, fly = true) {
   clearRoads();
   walker?.stop();
   sv?.close();
+  showCard(null);
   if (mode !== "map") {
     mover?.stop();
     ui("map");
