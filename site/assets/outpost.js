@@ -152,24 +152,30 @@ export class CampusWalk {
     this.layer = layer;
     this.keys = new Set();
     this.stick = [0, 0];
+    this.lift = 0;
     this.running = false;
     this.id = null;
+    this.mode = "walk";
+    this.alt = 1.7;
   }
-  start(id, at) {
+  start(id, at, mode = "walk") {
+    this.stop();
     this.id = id;
+    this.mode = mode === "fly" ? "fly" : "walk";
     const meta = DESTINATIONS[id];
     const spot = at ?? meta.spawn;
     this.lng = spot[0];
     this.lat = spot[1];
     this.bearing = 0;
     this.look = 0;
-    this.pitch = 78;
+    this.pitch = this.mode === "fly" ? 68 : 78;
+    this.alt = this.mode === "fly" ? 72 : 1.7;
     this.running = true;
     this.last = performance.now();
     this.place();
     const tick = (now) => {
       if (!this.running) return;
-      this.step(Math.min(0.2, (now - this.last) / 1000));
+      this.step(Math.min(0.05, (now - this.last) / 1000));
       this.last = now;
       this.raf = requestAnimationFrame(tick);
     };
@@ -178,12 +184,16 @@ export class CampusWalk {
   stop() {
     this.running = false;
     cancelAnimationFrame(this.raf);
+    this.raf = 0;
     this.keys.clear();
     this.stick = [0, 0];
+    this.lift = 0;
   }
   turnBy(dx, dy) {
-    this.look = Math.max(-80, Math.min(80, this.look + dx));
-    this.pitch = Math.max(55, Math.min(85, this.pitch + dy));
+    this.bearing += dx;
+    this.look = 0;
+    const lo = this.mode === "fly" ? 25 : 55, hi = this.mode === "fly" ? 88 : 85;
+    this.pitch = Math.max(lo, Math.min(hi, this.pitch + dy));
     this.place();
   }
   local(lng, lat) {
@@ -198,32 +208,41 @@ export class CampusWalk {
   }
   step(dt) {
     const on = (...k) => (k.some((c) => this.keys.has(c)) ? 1 : 0);
-    let f = on("KeyW", "ArrowUp") - on("KeyS", "ArrowDown") + this.stick[1];
+    let f = on("KeyW", "ArrowUp") - on("KeyS", "ArrowDown") - this.stick[1];
     let s = on("KeyD", "ArrowRight") - on("KeyA", "ArrowLeft") + this.stick[0];
     const run = on("ShiftLeft", "ShiftRight") ? 2.1 : 1;
+    const rise = on("KeyE", "Space") - on("KeyQ") + this.lift;
+    let moved = false;
+    if (this.mode === "fly" && rise) {
+      this.alt = Math.max(8, Math.min(900, this.alt * Math.exp(rise * 1.1 * dt)));
+      moved = true;
+    }
     if (f || s) {
       const len = Math.hypot(f, s) || 1;
       f /= len;
       s /= len;
       const yaw = ((this.bearing + this.look) * Math.PI) / 180;
-      const speed = (this.id === "tirupati" ? 9.4 : 7.2) * run * dt;
+      const speed = (this.mode === "fly" ? 18 + this.alt * 0.55 : this.id === "tirupati" ? 9.4 : 7.2) * run * dt;
       const east = (Math.sin(yaw) * f + Math.cos(yaw) * s) * speed;
       const north = (Math.cos(yaw) * f - Math.sin(yaw) * s) * speed;
       const next = this.lngLat(...this.local(this.lng, this.lat).map((v, i) => v + (i ? north : east)));
-      if (!this.blocked(next[0], this.lat)) this.lng = next[0];
-      if (!this.blocked(this.lng, next[1])) this.lat = next[1];
+      if (this.mode === "fly" || !this.blocked(next[0], this.lat)) this.lng = next[0];
+      if (this.mode === "fly" || !this.blocked(this.lng, next[1])) this.lat = next[1];
+      moved = true;
+    }
+    if (moved) {
       this.place();
       this.onmove?.();
     }
   }
   place() {
-    const up = 1.7;
+    const fly = this.mode === "fly";
     this.map.jumpTo({
       center: [this.lng, this.lat],
-      zoom: this.id === "tirupati" ? 17.55 : 18.15,
+      zoom: fly ? (this.id === "tirupati" ? 16.15 : 16.7) : this.id === "tirupati" ? 17.55 : 18.15,
       pitch: this.pitch,
       bearing: this.bearing + this.look,
-      elevation: up,
+      elevation: fly ? this.alt : 1.7,
     });
   }
 }
