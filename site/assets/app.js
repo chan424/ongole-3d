@@ -24,7 +24,8 @@ const TIMES = {
   night: { night: 1, sun: [-0.8, 0.18, 0.3], sky: ["#141d3a", "#d98452", "#4a4152"] },
 };
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
-const touch = matchMedia("(pointer: coarse)").matches;
+const touch = matchMedia("(pointer: coarse)").matches || matchMedia("(max-width: 768px)").matches;
+const phone = () => matchMedia("(max-width: 768px)").matches;
 const url = (p) => new URL(p, document.baseURI).href;
 const json = async (p) => {
   const r = await fetch(url(p));
@@ -89,7 +90,7 @@ async function boot() {
   await land;
   performance.mark("ready:data");
   ({ map, app } = e);
-  if (location.hostname === "localhost" || location.hostname === "127.0.0.1") window.ongole3d = { map, world, get mover() { return mover; }, get town() { return town; }, get outpost() { return outpost; }, get region() { return region; }, get sv() { return sv; }, heat: () => ({ airOn, peopleOn, region }), alerts: () => ({ alertsOn, alertNow }), villages: () => ({ villagesOn, village, apAway }), roads: () => ({ trafficOn, potholesOn, reportMode, pendingPin, reports: reloadReports() }) };
+  if (location.hostname === "localhost" || location.hostname === "127.0.0.1") window.ongole3d = { map, world, get mover() { return mover; }, get walker() { return walker; }, get mode() { return mode; }, get town() { return town; }, get outpost() { return outpost; }, get region() { return region; }, get sv() { return sv; }, heat: () => ({ airOn, peopleOn, region }), alerts: () => ({ alertsOn, alertNow }), villages: () => ({ villagesOn, village, apAway }), roads: () => ({ trafficOn, potholesOn, reportMode, pendingPin, reports: reloadReports() }) };
   landmarks = marks.features.map((f) => ({ ...f.properties, at: f.geometry.coordinates }));
   places = list;
   photos = shots;
@@ -132,7 +133,7 @@ async function boot() {
   map.setMaxBounds([BOUNDS[0] - 0.05, BOUNDS[1] - 0.05, BOUNDS[2] + 0.05, BOUNDS[3] + 0.05]);
   // This page has its own controls and credit line.
   const own = $("map").contentDocument.createElement("style");
-  own.textContent = ".maplibregl-control-container{display:none}";
+  own.textContent = ".maplibregl-control-container{display:none}html,body,.maplibregl-map,.maplibregl-canvas-container,.maplibregl-canvas{touch-action:none}";
   $("map").contentDocument.head.append(own);
   sky();
   if (svRoute) {
@@ -159,7 +160,7 @@ async function boot() {
   map.on("move", drawPotholes);
   measure();
   map.on("click", (ev) => {
-    if (mode !== "map") return;
+    if (mode !== "map" && mode !== "orbit") return;
     if (potholesOn && reportMode) return dropPin(ev.lngLat);
     if (potholesOn) {
       const hole = hitPothole(map, ev.lngLat, allPotholes());
@@ -186,8 +187,11 @@ async function boot() {
     for (const g of ["gesturestart", "gesturechange"]) w.addEventListener(g, (ev) => ev.preventDefault(), { passive: false });
     w.addEventListener("keydown", keydown);
     w.addEventListener("keyup", (ev) => (mover?.keys.delete(ev.code), walker?.keys.delete(ev.code)));
-    w.addEventListener("blur", () => (mover?.keys.clear(), walker?.keys.clear()));
+    w.addEventListener("blur", () => releaseControls());
   }
+  addEventListener("visibilitychange", () => document.hidden && releaseControls());
+  addEventListener("pointercancel", () => releaseControls());
+  addEventListener("touchcancel", () => releaseControls(), { passive: true });
   moved();
   if (!map.loaded()) await Promise.race([new Promise((r) => map.once("idle", r)), sleep(2500)]);
   clearTimeout(slow);
@@ -358,7 +362,7 @@ function tune() {
 function zoomMap(e) {
   if (!e.ctrlKey && !e.target.closest?.("#signs")) return;
   e.preventDefault();
-  if (mode !== "map" || e.target.id === "look") return;
+  if ((mode !== "map" && mode !== "orbit") || e.target.id === "look") return;
   const r = $("map").getBoundingClientRect();
   map.jumpTo({ zoom: map.getZoom() - e.deltaY * (e.ctrlKey ? 0.01 : 0.0025), around: map.unproject([e.clientX - r.left, e.clientY - r.top]) });
 }
@@ -459,9 +463,12 @@ function moved() {
 
 // --------------------------------------------------------------------- modes
 async function blink(change) {
+  const run = going;
   $("fade").classList.add("on");
   await sleep(calm ? 0 : 230);
+  if (run !== going) return $("fade").classList.remove("on");
   await change();
+  if (run !== going) return $("fade").classList.remove("on");
   await Promise.race([new Promise((r) => map.once("idle", r)), sleep(900)]);
   $("fade").classList.remove("on");
 }
@@ -472,19 +479,47 @@ const HELP = {
   ride: ["Drag to look around while riding.", "Drag to look around while riding."],
 };
 let helpTimer;
+function hideHelp() {
+  clearTimeout(helpTimer);
+  $("help").style.opacity = 0;
+  $("help").hidden = true;
+}
 function help(m) {
   clearTimeout(helpTimer);
-  $("help").hidden = !HELP[m] || m === "ride";
+  if (!HELP[m] || m === "ride" || phone() || !$("card").hidden) return hideHelp();
+  $("help").hidden = false;
   $("help").style.opacity = 1;
-  if (!HELP[m]) return;
   $("help").textContent = HELP[m][touch ? 1 : 0];
   helpTimer = setTimeout(() => ($("help").style.opacity = 0), 9000);
+}
+const HANDLERS = ["dragPan", "dragRotate", "scrollZoom", "boxZoom", "doubleClickZoom", "keyboard", "touchZoomRotate", "touchPitch"];
+function steer(lock) {
+  if (!map) return;
+  for (const name of HANDLERS) {
+    try {
+      lock ? map[name]?.disable?.() : map[name]?.enable?.();
+    } catch {}
+  }
+}
+function setPlaces(on) {
+  document.body.classList.toggle("places-open", Boolean(on));
+  $("places-toggle")?.setAttribute("aria-expanded", String(Boolean(on)));
+}
+function releaseControls() {
+  drag = null;
+  padId = null;
+  mover?.keys.clear();
+  walker?.keys.clear();
+  if (mover) mover.stick = [0, 0], (mover.lift = 0);
+  if (walker) walker.stick = [0, 0], (walker.lift = 0);
+  const knob = $("pad")?.firstElementChild;
+  if (knob) knob.style.transform = "";
 }
 function ui(m) {
   mode = m;
   document.body.dataset.mode = m;
   const street = m === "walk" || m === "fly" || m === "ride";
-  for (const b of document.querySelectorAll(".modes button")) b.setAttribute("aria-pressed", String(b.dataset.mode === m));
+  for (const b of document.querySelectorAll(".modes button")) b.setAttribute("aria-pressed", String(b.dataset.mode === m || (m === "map" && b.dataset.mode === "orbit" && orbiting)));
   $("nameplate").hidden = !street;
   $("ridebar").hidden = m !== "ride";
   $("pad").hidden = !(touch && (m === "walk" || m === "fly"));
@@ -494,25 +529,32 @@ function ui(m) {
   help(m);
   $("view").classList.remove("open");
   document.querySelector('[data-act="menu"]').setAttribute("aria-expanded", "false");
-  if (street) showCard(null), openNow(false);
+  setPlaces(false);
+  steer(street);
+  if (street) showCard(null), openNow(false), hideHelp();
 }
 const stopTour = () => (tourRun++, mode === "tour" && ui("map"));
+let going = 0, orbiting = false;
 
 async function go(m, at) {
+  const run = ++going;
   tourRun++;
   const from = mode;
   map.stop();
+  releaseControls();
+  walker?.stop();
+  mover?.stop();
+  orbiting = m === "orbit";
   if (m === "orbit") m = "map";
   if (away()) {
-    if (m === "walk") {
-      ui("walk");
-      walker.start(region, at ? [at.x, at.y] : destMeta().spawn);
+    if (m === "walk" || m === "fly") {
+      ui(m);
+      walker.start(region, at ? [at.x, at.y] : destMeta().spawn, m);
       $("street").textContent = destMeta().name;
       $("area").textContent = destMeta().place;
       return;
     }
-    walker.stop();
-    ui("map");
+    ui(orbiting ? "orbit" : "map");
     if (m === "map" || m === "fly" || m === "orbit") flyTo({ ...destView(), pitch: m === "fly" ? 70 : destView().pitch });
     return;
   }
@@ -528,6 +570,7 @@ async function go(m, at) {
   ui(m);
   if (m === "ride") rideButton("Pause");
   await blink(() => {
+    if (run !== going) return;
     map.setMaxBounds(null);
     map.setCenterClampedToGround(false);
     map.setMaxZoom(25);
@@ -546,14 +589,16 @@ function ontoRoad(p) {
   return { ...p, x: r.at[0], y: r.at[1], bearing: r.bearing + (flip ? 180 : 0) };
 }
 async function leaveStreet(from, view) {
+  const run = going;
   const wasStreet = from === "walk" || from === "fly" || from === "ride";
-  ui("map");
+  ui(orbiting ? "orbit" : "map");
   if (walker?.running) walker.stop();
   if (!wasStreet) return;
   if (away()) return flyTo(destView());
   const at = [mover.x, mover.y], bearing = mover.bearing;
   mover.stop();
   await blink(() => {
+    if (run !== going) return;
     map.setVerticalFieldOfView(36.87);
     map.setCenterClampedToGround(true);
     map.jumpTo({ elevation: 0, ...(view ?? { center: at, zoom: 16.4, pitch: 60, bearing }) });
@@ -561,7 +606,7 @@ async function leaveStreet(from, view) {
     map.setMaxBounds([BOUNDS[0] - 0.05, BOUNDS[1] - 0.05, BOUNDS[2] + 0.05, BOUNDS[3] + 0.05]);
   });
 }
-const flyTo = (o) => (calm ? map.jumpTo(o) : map.flyTo({ duration: 3200, essential: true, ...o }));
+const flyTo = (o) => (map.stop(), calm ? map.jumpTo(o) : map.flyTo({ duration: 3200, essential: true, ...o }));
 function destView(id = region) {
   const view = destMeta(id).view;
   return view;
@@ -569,7 +614,7 @@ function destView(id = region) {
 async function openStreetView(at) {
   if (!sv) return;
   if (region !== "ongole") await setRegion("ongole", false);
-  if (mode !== "map") await go("map");
+  if (mode !== "map" && mode !== "orbit") await go("map");
   if (Number.isInteger(at)) return sv.start(at);
   const c = map.getCenter();
   const i = sv.nearest(c.lng, c.lat);
@@ -577,22 +622,25 @@ async function openStreetView(at) {
   sv.start(metres([c.lng, c.lat], [f.lng, f.lat]) < 900 ? i : 0);
 }
 async function visit(p, view = {}) {
+  map.stop();
+  releaseControls();
   if (p.sv != null) return openStreetView(p.sv);
   const dest = p.region ?? (p.at && (p.at[0] < BOUNDS[0] || p.at[0] > BOUNDS[2] || p.at[1] < BOUNDS[1] || p.at[1] > BOUNDS[3]) ? region : "ongole");
   if (dest !== region) await setRegion(dest, false);
   if (away()) {
-    if (mode === "walk") {
-      walker.start(region, p.at);
-      ui("walk");
+    if (mode === "walk" || mode === "fly") {
+      walker.stop();
+      walker.start(region, p.at, mode);
+      ui(mode);
     } else flyTo({ center: p.at, zoom: p.campus && String(p.id).endsWith("campus") ? 16.4 : region === "tirupati" ? 17.55 : 17.2, pitch: 58, bearing: map.getBearing() + 18, ...(p.view ?? (p.id === "tirupati" ? TIRUPATI.view : p.id === "tirumala-temple" ? TIRUPATI.temple : {})), ...view });
-    showCard(p);
+    if (mode === "map" || mode === "orbit" || mode === "tour") showCard(p);
     return;
   }
   if (mode === "walk" || mode === "fly" || mode === "ride") {
     const o = { x: p.at[0], y: p.at[1] - 0.0011, bearing: 0, alt: 70, pitch: 62 };
     await go(mode === "walk" ? "walk" : "fly", mode === "walk" ? { x: p.at[0], y: p.at[1] } : o);
   } else flyTo({ center: p.at, zoom: p.id === "campus" || p.campus ? 16.7 : 17, pitch: 62, bearing: map.getBearing() + 30, ...view });
-  showCard(p);
+  if (mode === "map" || mode === "orbit" || mode === "tour") showCard(p);
 }
 async function tour() {
   const run = ++tourRun;
@@ -613,6 +661,8 @@ async function tour() {
 function showCard(p) {
   card = p;
   $("card").hidden = !p;
+  document.body.classList.toggle("card-open", Boolean(p));
+  if (p) hideHelp();
   if (!p) return;
   showVillage(null);
   showRoad(null);
@@ -853,14 +903,15 @@ function keydown(e) {
   if (e.key === "Escape" && !$("roadcard").hidden) return showRoad(null);
   if (e.key === "Escape" && $("view").classList.contains("open")) return ($("view").classList.remove("open"), document.querySelector(".view .more")?.setAttribute("aria-expanded", "false"));
   if (e.key === "Escape" && !$("now").hidden) return openNow(false);
-  if (e.key === "Escape" && mode !== "map") return void go("map");
-  if (away() && mode === "walk" && walker) {
+  if (e.key === "Escape" && document.body.classList.contains("places-open")) return setPlaces(false);
+  if (e.key === "Escape" && mode !== "map" && mode !== "orbit") return void go("map");
+  if (away() && (mode === "walk" || mode === "fly") && walker) {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.target.closest?.("input")) return;
     if (!MOVE.test(e.code)) return;
     e.preventDefault();
     walker.keys.add(e.code);
-    $("help").style.opacity = 0;
+      hideHelp();
     return;
   }
   if (e.ctrlKey || e.metaKey || e.altKey || !(mode === "walk" || mode === "fly" || mode === "ride")) return;
@@ -869,12 +920,17 @@ function keydown(e) {
   if (!MOVE.test(e.code)) return;
   e.preventDefault();
   mover.keys.add(e.code);
-  $("help").style.opacity = 0;
+  hideHelp();
 }
-let drag = null;
+let drag = null, padId = null;
+const endLook = (e) => {
+  if (e && drag && e.pointerId !== drag.id) return;
+  drag = null;
+};
 $("look").onpointerdown = (e) => {
+  hideHelp();
   drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
-  $("look").setPointerCapture(e.pointerId);
+  try { $("look").setPointerCapture(e.pointerId); } catch {}
 };
 $("look").onpointermove = (e) => {
   if (drag?.id !== e.pointerId) return;
@@ -884,12 +940,14 @@ $("look").onpointermove = (e) => {
   drag.x = e.clientX;
   drag.y = e.clientY;
 };
-$("look").onpointerup = $("look").onpointercancel = () => (drag = null);
+$("look").onpointerup = $("look").onpointercancel = $("look").onlostpointercapture = endLook;
+$("look").addEventListener("touchend", endLook, { passive: true });
+$("look").addEventListener("touchcancel", endLook, { passive: true });
 $("look").addEventListener("wheel", (e) => {
   e.preventDefault();
   if (mode !== "fly") return;
-  mover.alt = Math.max(6, Math.min(900, mover.alt * Math.exp(e.deltaY * 0.0012)));
-  mover.dirty = true;
+  if (away() && walker) walker.alt = Math.max(8, Math.min(900, walker.alt * Math.exp(e.deltaY * 0.0012))), walker.place();
+  else mover.alt = Math.max(6, Math.min(900, mover.alt * Math.exp(e.deltaY * 0.0012))), (mover.dirty = true);
 }, { passive: false });
 const pad = $("pad");
 const stick = (e) => {
@@ -900,12 +958,34 @@ const stick = (e) => {
   else if (mover) mover.stick = [x / l, y / l];
   pad.firstElementChild.style.transform = `translate(${(x / l) * 37}px,${(y / l) * 37}px)`;
 };
-pad.onpointerdown = (e) => (pad.setPointerCapture(e.pointerId), stick(e));
-pad.onpointermove = (e) => pad.hasPointerCapture(e.pointerId) && stick(e);
-pad.onpointerup = pad.onpointercancel = () => ((mover && (mover.stick = [0, 0]), walker && (walker.stick = [0, 0]), (pad.firstElementChild.style.transform = "")));
+const endPad = (e) => {
+  if (e && padId != null && e.pointerId !== padId) return;
+  padId = null;
+  if (mover) mover.stick = [0, 0];
+  if (walker) walker.stick = [0, 0];
+  pad.firstElementChild.style.transform = "";
+};
+pad.onpointerdown = (e) => {
+  hideHelp();
+  padId = e.pointerId;
+  try { pad.setPointerCapture(e.pointerId); } catch {}
+  stick(e);
+};
+pad.onpointermove = (e) => padId === e.pointerId && stick(e);
+pad.onpointerup = pad.onpointercancel = pad.onlostpointercapture = endPad;
+pad.addEventListener("touchend", endPad, { passive: true });
+pad.addEventListener("touchcancel", endPad, { passive: true });
 for (const b of document.querySelectorAll("[data-lift]")) {
-  b.onpointerdown = () => (mover.lift = +b.dataset.lift);
-  b.onpointerup = b.onpointerleave = b.onpointercancel = () => (mover.lift = 0);
+  b.onpointerdown = (e) => {
+    e.preventDefault();
+    const v = +b.dataset.lift;
+    if (away() && walker) walker.lift = v;
+    else if (mover) mover.lift = v;
+  };
+  b.onpointerup = b.onpointerleave = b.onpointercancel = b.onlostpointercapture = () => {
+    if (mover) mover.lift = 0;
+    if (walker) walker.lift = 0;
+  };
 }
 $("seek").oninput = (e) => ((mover.s = (e.target.value / 1000) * mover.length), (mover.arrived = false), (mover.dirty = true), rideButton(mover.paused ? "Go" : "Pause"));
 $("stone").onclick = () => map && (stopTour(), visit(region === "ongole" ? landmarks.find((l) => l.id === "campus") : region === "tirupati" ? tirupatiPlaces[1] : campusMarks(region)[0]));
@@ -1014,7 +1094,7 @@ const ACT = {
   "close-village": () => showVillage(null),
   "back-ongole": () => backToOngole(),
   "walk-here": () => card && go("walk", { x: card.at[0], y: card.at[1], bearing: map.getBearing() }),
-  "fly-here": () => card && (away() ? flyTo({ center: card.at, zoom: 16.8, pitch: 66, bearing: 0 }) : go("fly", { x: card.at[0], y: card.at[1] - 0.0016, bearing: 0, alt: 80, pitch: 66 })),
+  "fly-here": () => card && go("fly", { x: card.at[0], y: card.at[1] - 0.0016, bearing: 0, alt: 80, pitch: 66 }),
   pause: () => {
     if (mover.arrived) return void go("ride");
     mover.paused = !mover.paused;
@@ -1185,11 +1265,14 @@ async function setRegion(id, fly = true) {
   $("villages").hidden = true;
   $("village-legend").hidden = true;
   clearRoads();
+  map.stop();
+  releaseControls();
   walker?.stop();
+  mover?.stop();
   sv?.close();
   showCard(null);
-  if (mode !== "map") {
-    mover?.stop();
+  setPlaces(false);
+  if (mode !== "map" && mode !== "orbit") {
     ui("map");
   }
   outpost?.show(id);
@@ -1203,15 +1286,20 @@ async function setRegion(id, fly = true) {
     else flyTo(destView(id));
     map.setCenterClampedToGround(true);
   }
-  $("help").hidden = false;
-  $("help").textContent = id === "ongole" ? "" : "Drag to orbit. Scroll to zoom. Walk uses W A S D.";
-  $("help").hidden = id === "ongole";
+  if (id === "ongole" || phone()) hideHelp();
+  else {
+    $("help").hidden = false;
+    $("help").textContent = "Drag to orbit. Scroll to zoom. Walk uses W A S D.";
+    $("help").style.opacity = 1;
+  }
   drawHeat();
   paintLegend();
   drawAlerts();
 }
 
 async function flyPlace(id) {
+  map.stop();
+  releaseControls();
   if (id === "tirupati") return setRegion("tirupati");
   if (id === "walk-campus") {
     if (away()) return go("walk");
@@ -1233,16 +1321,17 @@ async function flyPlace(id) {
 
 $("switch").onclick = (e) => {
   const b = e.target.closest("[data-region]");
-  if (b) setRegion(b.dataset.region);
+  if (b) (setPlaces(false), setRegion(b.dataset.region));
 };
 $("dest").onclick = (e) => {
   const b = e.target.closest("[data-region]");
-  if (b) setRegion(b.dataset.region);
+  if (b) (setPlaces(false), setRegion(b.dataset.region));
 };
 $("fly").onclick = (e) => {
   const b = e.target.closest("[data-fly]");
-  if (b) flyPlace(b.dataset.fly);
+  if (b) (setPlaces(false), flyPlace(b.dataset.fly));
 };
+$("places-toggle").onclick = () => setPlaces(!document.body.classList.contains("places-open"));
 $("campus").addEventListener("contextmenu", (e) => e.preventDefault());
 
 function drawAlerts() {
